@@ -10,15 +10,15 @@
 <body>
 {{.Config.Header}}
 <div class="page">
-<header class="top">{{if .Config.Header}}<b data-t>{{if .Admin}}Shops{{else}}My shop{{end}}</b>{{else}}<a href="{{.Config.HomeURL}}">{{.Config.Title}}</a>{{end}}<nav>{{if .Admin}}{{else}}{{if .Config.ShopURL}}<a id="page" data-t data-own hidden>My page</a>{{end}}{{if .Config.VerifyURL}}<a id="verify" href="{{.Config.VerifyURL}}" data-t>Verify my ID</a>{{end}}{{if .Config.ProductsURL}}<a href="{{.Config.ProductsURL}}" data-t data-own hidden>My products</a>{{end}}{{if .Config.OrdersURL}}<a href="{{.Config.OrdersURL}}" data-t data-own hidden>My orders</a>{{end}}{{end}}</nav></header>
+<header part="{{if .Config.Header}}heading{{else}}navigation{{end}}" class="top">{{if .Config.Header}}<b part="nav-title" data-t>{{if .Admin}}Shops{{else}}My shop{{end}}</b>{{else}}<a part="nav-logo" href="{{.Config.HomeURL}}">{{.Config.Title}}</a>{{end}}<nav part="nav-links">{{if .Admin}}{{else}}{{if .Config.ShopURL}}<a id="page" data-t data-own hidden>My page</a>{{end}}{{if .Config.VerifyURL}}<a id="verify" href="{{.Config.VerifyURL}}" data-t>Verify my ID</a>{{end}}{{if .Config.ProductsURL}}<a href="{{.Config.ProductsURL}}" data-t data-own hidden>My products</a>{{end}}{{if .Config.OrdersURL}}<a href="{{.Config.OrdersURL}}" data-t data-own hidden>My orders</a>{{end}}{{end}}</nav></header>
 <p id="error" class="error" role="alert"></p>
 <p id="said" class="said" role="status"></p>
 <main id="main" hidden>
 {{if .Admin}}
-<div class="toolbar"><h1 data-t>Shops</h1><form id="find" class="row"><select id="status"><option value="" data-t>All</option><option value="waiting" data-t>Waiting</option><option value="open" data-t>Open</option><option value="blocked" data-t>Blocked</option></select><input id="q" type="search" placeholder="Name or phone" aria-label="Name or phone"><button class="main" data-t>Search</button></form></div>
-<div class="cards"><div class="card"><div class="k" data-t>Your fees this month</div><div class="v" id="income"></div></div><div class="card"><div class="k" data-t>Normal fee</div><div class="v" id="fee"></div></div></div>
-<section class="panel"><div class="pb"><table><thead><tr><th data-t>Shop</th><th data-t>Phone</th><th data-t>Status</th><th class="num" data-t>Fee</th><th class="num" data-t>Balance</th><th class="num" data-t>Cancelled</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" class="empty" hidden data-t>Nothing here.</p></section>
-<p><button type="button" id="more" hidden data-t>Next page</button></p>
+<div part="title" class="toolbar"><h1 data-t>Shops</h1><form id="find" class="row"><select id="status"><option value="" data-t>All</option><option value="waiting" data-t>Waiting</option><option value="open" data-t>Open</option><option value="blocked" data-t>Blocked</option></select><input id="q" type="search" placeholder="Name or phone" aria-label="Name or phone"><button class="main" data-t>Search</button></form></div>
+<div part="fees" class="cards"><div class="card"><div class="k" data-t>Your fees this month</div><div class="v" id="income"></div></div><div class="card"><div class="k" data-t>Normal fee</div><div class="v" id="fee"></div></div></div>
+<section part="shop-list" class="panel"><div class="pb"><table><thead><tr><th data-t>Shop</th><th data-t>Phone</th><th data-t>Status</th><th class="num" data-t>Fee</th><th class="num" data-t>Balance</th><th class="num" data-t>Cancelled</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" class="empty" hidden data-t>Nothing here.</p></section>
+<p part="more"><button type="button" id="more" hidden data-t>Next page</button></p>
 <dialog id="one"><h2 class="ph"><span id="o_name"></span><button type="button" id="close" data-t>Close</button></h2><p class="error" role="alert"></p>
   <dl id="facts"></dl>
   <form id="set" class="pad form"><div class="two"><label><span data-t>Status</span><select id="o_status"><option value="waiting" data-t>Waiting</option><option value="open" data-t>Open</option><option value="blocked" data-t>Blocked</option></select></label><label><span data-t>Own fee in percent, empty = normal</span><input id="o_fee" type="number" min="0" max="100" step="0.01"></label></div><label><span data-t>Reason, the seller reads it</span><input id="o_reason" maxlength="500"></label><p><button class="main primary" data-t>Save</button></p></form>
@@ -26,10 +26,10 @@
   <div class="pb"><table><tbody id="money"></tbody></table></div>
 </dialog>
 {{else}}
-<div class="toolbar"><h1 id="title"></h1><span id="badge" class="badge"></span></div>
-<div id="tell" class="warnbox" hidden></div>
-{{if .Config.IDCheck}}<section id="need" class="panel" hidden><h2 class="ph" data-t>First show who you are</h2><div class="pad form"><p data-t>Send your ID card one time: front, back and a photo of you. Then you can open your shop.</p><p id="why" class="error"></p><p class="hint" data-t>Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.</p><p><a id="send" class="button primary" data-t>Send my ID card</a></p></div></section>{{end}}
-<div class="halves" id="halves">
+<div part="shop-title" class="toolbar"><h1 id="title"></h1><span id="badge" class="badge"></span></div>
+<div part="message" id="tell" class="warnbox" hidden></div>
+{{if .Config.IDCheck}}<section part="id-card" id="need" class="panel" hidden><h2 class="ph" data-t>First show who you are</h2><div class="pad form"><p data-t>Send your ID card one time: front, back and a photo of you. Then you can open your shop.</p><p id="why" class="error"></p><p class="hint" data-t>Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.</p><p><a id="send" class="button primary" data-t>Send my ID card</a></p></div></section>{{end}}
+<div part="shop" class="halves" id="halves">
   <section class="panel"><h2 class="ph" data-t>Your shop</h2>
     <form id="shop" class="pad form">
       {{if .Config.Files}}<div class="looks"><label class="up wide"><span data-t>Cover photo</span><span class="shot" id="cover_shot"></span><input id="cover" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="up"><span data-t>Logo</span><span class="shot" id="image_shot"></span><input id="image" type="file" accept="image/jpeg,image/png,image/webp"></label></div>{{end}}
