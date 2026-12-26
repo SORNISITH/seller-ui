@@ -49,7 +49,7 @@ type Config struct {
 	Theme       string            // "auto" (default) | "light" | "dark"
 	Scale       float64           // 1 (default), 1.25 is bigger
 	CSS         string            // ":root{--primary:#a30}"
-	Lang        string            // "en" (default) | "km"
+	Lang        string            // "en" (default) | "km" | "vi" | "zh"
 	Texts       map[string]string // {"Open my shop": "Start"}, English text -> your text
 }
 

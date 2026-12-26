@@ -26,7 +26,7 @@ sellerapi.Config{UI: sellerui.New(sellerui.Config{Prefix: "/sell", Title: "Sok M
 | `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
 | `Scale` | `float64` | `1` |
 | `CSS` | `string` | none |
-| `Lang` | `string` | `"en"`, `"km"` |
+| `Lang` | `string` | `"en"`, `"km"`, `"vi"`, `"zh"` |
 | `Texts` | `map[string]string` | none; changes a text |
 
 ## Custom
