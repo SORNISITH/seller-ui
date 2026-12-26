@@ -8,8 +8,9 @@
 <style>{{.CSS}}</style>
 </head>
 <body>
+{{.Config.Header}}
 <div class="page">
-<header class="top"><a href="{{.Config.HomeURL}}">{{.Config.Title}}</a><nav>{{if .Admin}}{{else}}{{if .Config.ProductsURL}}<a href="{{.Config.ProductsURL}}" data-t data-own hidden>My products</a>{{end}}{{if .Config.OrdersURL}}<a href="{{.Config.OrdersURL}}" data-t data-own hidden>My orders</a>{{end}}{{end}}</nav></header>
+<header class="top">{{if .Config.Header}}<b data-t>{{if .Admin}}Shops{{else}}My shop{{end}}</b>{{else}}<a href="{{.Config.HomeURL}}">{{.Config.Title}}</a>{{end}}<nav>{{if .Admin}}{{else}}{{if .Config.ShopURL}}<a id="page" data-t data-own hidden>My page</a>{{end}}{{if .Config.VerifyURL}}<a href="{{.Config.VerifyURL}}" data-t>Verify my ID</a>{{end}}{{if .Config.ProductsURL}}<a href="{{.Config.ProductsURL}}" data-t data-own hidden>My products</a>{{end}}{{if .Config.OrdersURL}}<a href="{{.Config.OrdersURL}}" data-t data-own hidden>My orders</a>{{end}}{{end}}</nav></header>
 <p id="error" class="error" role="alert"></p>
 <p id="said" class="said" role="status"></p>
 <main id="main" hidden>
@@ -30,9 +31,10 @@
 <div class="halves">
   <section class="panel"><h2 class="ph" data-t>Your shop</h2>
     <form id="shop" class="pad form">
+      {{if .Config.Files}}<div class="looks"><label class="up wide"><span data-t>Cover photo</span><span class="shot" id="cover_shot"></span><input id="cover" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="up"><span data-t>Logo</span><span class="shot" id="image_shot"></span><input id="image" type="file" accept="image/jpeg,image/png,image/webp"></label></div>{{end}}
       <div class="two"><label><span data-t>Name of the shop</span><input id="name" required maxlength="100"></label><label><span data-t>Phone</span><input id="phone" type="tel" required maxlength="30" autocomplete="tel"></label></div>
       <label><span data-t>About the shop</span><textarea id="about" rows="3" maxlength="2000"></textarea></label>
-      <div class="two"><label><span data-t>Province</span>{{if .Config.Provinces}}<select id="province" required><option value=""></option>{{range .Config.Provinces}}<option value="{{.}}" data-t>{{.}}</option>{{end}}</select>{{else}}<input id="province" required maxlength="100">{{end}}</label><label><span data-t>Address</span><input id="address" maxlength="300"></label></div>
+      <div class="two"><label><span data-t>Province</span>{{if .Config.Provinces}}<select id="province" required><option value=""></option>{{range .Config.Provinces}}<option value="{{.}}" data-t>{{.}}</option>{{end}}</select>{{else}}<input id="province" required maxlength="100">{{end}}</label><label><span data-t>Address, not on your public page</span><input id="address" maxlength="300" required autocomplete="street-address"></label></div>
       <b data-t>Buyers pay to you</b>
       <div class="two"><label><span data-t>Bakong account, or the text of your KHQR</span><input id="account" maxlength="600" placeholder="ann_shop@aclb" autocomplete="off"></label><label><span data-t>Name of the account, English letters</span><input id="pay_name" maxlength="25" autocomplete="off"></label></div>
       {{if .Payout}}<label><span data-t>ABA account, digits only</span><input id="payout" maxlength="30" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label><p class="hint" data-t>With an ABA account the bank pays you at once and takes our fee from the payment, not from your balance.</p>{{end}}

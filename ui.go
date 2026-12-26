@@ -37,6 +37,10 @@ var Cambodia = []string{"Phnom Penh", "Banteay Meanchey", "Battambang", "Kampong
 type Config struct {
 	Prefix      string            // "/sell" (default)
 	Title       string            // "Shops" (default)
+	Header      template.HTML     // storefrontui.Header(config), your own bar on top; "" -> one line with the title
+	Files       string            // "/api/files", file-api: logo and cover of the shop; "" -> no pictures
+	ShopURL     string            // "/s/", the address of the shop is added: link to its public page
+	VerifyURL   string            // "/profile#check", where the owner sends an ID document
 	HomeURL     string            // "/" (default), link of the title
 	ProductsURL string            // "/shop#/admin/products", where a seller adds products
 	OrdersURL   string            // "/shop#/admin"
@@ -96,7 +100,7 @@ func (m *Module) Mount(router gin.IRouter, api, login, currency string, fee, cre
 		}
 		var page bytes.Buffer
 		if err := pageTemplate.Execute(&page, map[string]any{"Config": c, "CSS": template.CSS(fmt.Sprintf(":root{--scale:%g}", c.Scale) + sheet + c.CSS), "Base": base, "Admin": boss, "TopUp": topUp, "Payout": payout,
-			"Settings": map[string]any{"admin": boss, "api": api, "login": login, "currency": currency, "fee": fee, "credit": credit, "lang": c.Lang, "texts": texts, "notify": c.Notify}}); err != nil {
+			"Settings": map[string]any{"admin": boss, "api": api, "login": login, "currency": currency, "fee": fee, "credit": credit, "lang": c.Lang, "texts": texts, "notify": c.Notify, "files": c.Files, "shop": c.ShopURL}}); err != nil {
 			return fmt.Errorf("seller-ui: %w", err)
 		}
 		router.GET(c.Prefix+path, func(g *gin.Context) { g.Data(http.StatusOK, "text/html; charset=utf-8", page.Bytes()) })

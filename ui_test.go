@@ -14,11 +14,11 @@ func TestPages(t *testing.T) {
 		r := gin.New()
 		return r, New(c).Mount(r.Group("/x"), "/api/sellers", "/login", "USD", 300, 500, true, true, admin)
 	}
-	r, err := mount(Config{Title: "<b>Sok", Lang: "km", Provinces: Cambodia, Texts: map[string]string{"Search": "</script>"}}, true)
+	r, err := mount(Config{Title: "<b>Sok", Lang: "km", Header: "<i>My bar</i>", Files: "/api/files", ShopURL: "/s/", Provinces: Cambodia, Texts: map[string]string{"Search": "</script>"}}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for path, want := range map[string]string{"/x/sell": `id="payout"`, "/x/sell/admin": `id="income"`, "/x/sell/web/sell.js": "fetch("} {
+	for path, want := range map[string]string{"/x/sell": `id="cover_shot"`, "/x/sell/admin": `id="income"`, "/x/sell/web/sell.js": "fetch("} {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if body := w.Body.String(); w.Code != 200 || !strings.Contains(body, want) || strings.Contains(body, "<b>Sok") || strings.Contains(body, `"</script>`) {

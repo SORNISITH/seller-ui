@@ -43,7 +43,8 @@ const states = { waiting: ["Waiting", "warn"], open: ["Open", "ok"], blocked: ["
 
 async function seller() {
   const texts = ["name", "phone", "about", "province", "address", "account", "pay_name", "payout"].filter($), prices = ["near_cents", "far_cents", "free_cents"]
-  let payout = ""
+  let payout = "", pictures = { image: "", cover: "" }
+  const shot = (id) => { if (S.files) $(id + "_shot").style.backgroundImage = pictures[id] ? `url("${pictures[id].startsWith(S.files + "/") ? pictures[id] + "?w=800" : pictures[id]}")` : "" }
   const paint = async (shop) => {
     payout = shop?.payout || ""
     for (const e of document.querySelectorAll("[data-own]")) e.hidden = !shop
@@ -57,6 +58,8 @@ async function seller() {
     for (const id of texts) $(id).value = shop[id]
     if (shop.province && $("province").value != shop.province) { $("province").add(new Option(shop.province, shop.province)); $("province").value = shop.province }
     for (const id of prices) $(id).value = shop[id] / whole
+    for (const id in pictures) { pictures[id] = shop[id]; shot(id) }
+    if (S.shop) $("page").href = S.shop + encodeURIComponent(shop.slug)
     const [text, look] = states[shop.status]
     $("badge").textContent = t(text); $("badge").className = "badge " + look
     $("balance").textContent = money(shop.balance)
@@ -69,11 +72,23 @@ async function seller() {
   await paint(await api("GET", "/me").catch((e) => { if (e.status == 404) return null; throw e }))
   $("main").hidden = false
   press($("shop"), async () => {
-    const body = { payout, no_cash: !$("cash").checked }
+    const body = { payout, ...pictures, no_cash: !$("cash").checked }
     for (const id of texts) body[id] = $(id).value
     for (const id of prices) body[id] = cents(id)
     await paint(await api("PUT", "/me", body))
     done("Saved")
+  })
+  if (S.files) for (const id in pictures) $(id).addEventListener("change", async () => {
+    const file = $(id).files[0], body = new FormData()
+    if (!file) return
+    body.append("file", file)
+    $(id).value = ""; $("save").disabled = true; say("")
+    try {
+      const r = await fetch(S.files + "?public=1", { method: "POST", headers: { Accept: "application/json" }, body }), out = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(out.error || "Something went wrong, try again.")
+      pictures[id] = out.url; shot(id); done("Press Save to keep the picture.")
+    } catch (error) { say(error.message) }
+    $("save").disabled = false
   })
   press($("topup"), async () => { location.href = (await api("POST", "/me/topup", { cents: cents("amount") })).url })
   if (S.notify) {
@@ -105,7 +120,7 @@ async function admin() {
       const tr = make("tr"), name = make("td"), state = make("td"), act = make("td")
       const look = make("button", s.name, "link"); look.type = "button"
       press(look, () => show(s))
-      name.append(look, make("small", s.province))
+      name.append(look, make("small", s.province), ...(s.verified ? [make("small", "✓ " + t("ID checked"), "pos")] : []))
       state.append(make("span", t(states[s.status][0]), "badge " + states[s.status][1]))
       if (s.status == "open" && !s.sells) state.append(make("small", t("hidden, no balance")))
       const lost = make("td", s.orders ? t("{n} of {all}", { n: `${s.cancelled} (${Math.round(s.cancelled * 100 / s.orders)}\u00a0%)`, all: s.orders }) : "", "num")
