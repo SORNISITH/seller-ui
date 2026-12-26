@@ -67,7 +67,7 @@
   "Verify my ID": "Xác minh giấy tờ của tôi",
   "Cover photo": "Ảnh bìa",
   "Logo": "Logo",
-  "Address, not on your public page": "Địa chỉ, không hiện trên trang công khai",
+  "House, street, or a place near it": "Số nhà, đường, hoặc nơi ở gần",
   "Press Save to keep the picture.": "Nhấn Lưu để giữ hình ảnh.",
   "ID checked": "Đã kiểm tra giấy tờ",
   "Changed by us": "Do chúng tôi thay đổi",
@@ -83,5 +83,18 @@
   "Name of the account": "Tên tài khoản",
   "No connection, try again.": "Không có kết nối, hãy thử lại.",
   "Something went wrong, try again.": "Đã xảy ra lỗi, hãy thử lại.",
-  "Please sign in.": "Vui lòng đăng nhập."
+  "Please sign in.": "Vui lòng đăng nhập.",
+  "House 12, Street 271, near the market": "Nhà 12, đường 271, gần chợ",
+  "Your public page shows only the province. A buyer can see the full address on the invoice.": "Trang công khai chỉ hiện tỉnh. Người mua có thể thấy địa chỉ đầy đủ trên hóa đơn.",
+  "Picture of your KHQR": "Ảnh mã KHQR của bạn",
+  "Open your KHQR in your bank app, save the picture and choose it here. We read the account from it and do not keep the picture.": "Mở mã KHQR trong ứng dụng ngân hàng, lưu ảnh và chọn ảnh ở đây. Chúng tôi đọc tài khoản từ ảnh và không giữ ảnh.",
+  "Or write the Bakong account yourself": "Hoặc tự viết tài khoản Bakong",
+  "Buyers pay to {name}": "Người mua trả tiền cho {name}",
+  "Is this your name? Then press Save.": "Đây có phải tên bạn không? Nếu đúng, hãy bấm Lưu.",
+  "This file is not a picture.": "Tệp này không phải là ảnh.",
+  "there is no KHQR in this picture, choose a sharp picture of the whole code": "Không có mã KHQR trong ảnh này, hãy chọn ảnh rõ thấy toàn bộ mã",
+  "First show who you are": "Trước tiên hãy xác minh bạn là ai",
+  "Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.": "Chỉ nhân viên của chúng tôi xem ảnh. Ảnh được mã hóa và bị xóa sau khi chúng tôi xem xong.",
+  "Send my ID card": "Gửi thẻ căn cước",
+  "Send your ID card one time: front, back and a photo of you. Then you can open your shop.": "Gửi thẻ căn cước một lần: mặt trước, mặt sau và ảnh của bạn. Sau đó bạn có thể mở cửa hàng."
 }

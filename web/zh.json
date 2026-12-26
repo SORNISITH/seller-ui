@@ -67,7 +67,7 @@
   "Verify my ID": "认证我的身份",
   "Cover photo": "封面照片",
   "Logo": "标志",
-  "Address, not on your public page": "地址，不会显示在您的公开页面上",
+  "House, street, or a place near it": "门牌号、街道，或附近的地点",
   "Press Save to keep the picture.": "点击保存以保留图片。",
   "ID checked": "证件已核实",
   "Changed by us": "由我们更改",
@@ -83,5 +83,18 @@
   "Name of the account": "账户名称",
   "No connection, try again.": "没有网络连接，请重试。",
   "Something went wrong, try again.": "出错了，请重试。",
-  "Please sign in.": "请登录。"
+  "Please sign in.": "请登录。",
+  "House 12, Street 271, near the market": "271 街 12 号，市场附近",
+  "Your public page shows only the province. A buyer can see the full address on the invoice.": "公开页面只显示省份。买家可以在发票上看到完整地址。",
+  "Picture of your KHQR": "您的 KHQR 图片",
+  "Open your KHQR in your bank app, save the picture and choose it here. We read the account from it and do not keep the picture.": "在银行应用中打开您的 KHQR，保存图片并在此选择。我们从中读取账户，不会保留图片。",
+  "Or write the Bakong account yourself": "或自己填写 Bakong 账户",
+  "Buyers pay to {name}": "买家付款给 {name}",
+  "Is this your name? Then press Save.": "这是您的名字吗？如果是，请按保存。",
+  "This file is not a picture.": "此文件不是图片。",
+  "there is no KHQR in this picture, choose a sharp picture of the whole code": "图片中没有 KHQR，请选择清晰且包含完整二维码的图片",
+  "First show who you are": "请先验证您的身份",
+  "Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.": "只有我们的员工能看到照片。照片会加密，审核后即删除。",
+  "Send my ID card": "提交身份证",
+  "Send your ID card one time: front, back and a photo of you. Then you can open your shop.": "只需提交一次身份证：正面、背面和您的照片。之后即可开店。"
 }

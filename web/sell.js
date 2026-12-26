@@ -45,6 +45,21 @@ async function seller() {
   const texts = ["name", "phone", "about", "province", "address", "account", "pay_name", "payout"].filter($), prices = ["near_cents", "far_cents", "free_cents"]
   let payout = "", pictures = { image: "", cover: "" }
   const shot = (id) => { if (S.files) $(id + "_shot").style.backgroundImage = pictures[id] ? `url("${pictures[id].startsWith(S.files + "/") ? pictures[id] + "?w=800" : pictures[id]}")` : "" }
+  const pays = () => { if (S.khqr) $("pays").textContent = $("account").value ? "✓ " + t("Buyers pay to {name}", { name: $("pay_name").value || $("account").value }) : "" }
+  const choose = (value) => {
+    if (value && $("province").options && ![...$("province").options].some((o) => o.value == value)) $("province").add(new Option(value, value))
+    $("province").value = value
+  }
+  // start: a new shop begins with what we know about the person.
+  const start = async () => {
+    const [me, [home] = []] = await Promise.all([S.me && api("GET", "", undefined, S.me).catch(() => null), S.addresses ? api("GET", "", undefined, S.addresses).catch(() => []) : []])
+    const name = me ? [me.first_name, me.last_name].filter(Boolean).join(" ") : ""
+    $("phone").value = me?.phone || home?.phone || ""
+    if (/^[ -~]{1,25}$/.test(name)) $("pay_name").value = name.toUpperCase()
+    if (!home) return
+    choose(home.province)
+    $("address").value = [home.line, home.village, home.commune, home.district].filter(Boolean).join(", ")
+  }
   const paint = async (shop) => {
     payout = shop?.payout || ""
     for (const e of document.querySelectorAll("[data-own]")) e.hidden = !shop
@@ -54,9 +69,9 @@ async function seller() {
     $("limit").textContent = S.credit ? t("Your products are hidden when the balance is at {limit}. Add money and they come back.", { limit: money(-S.credit) }) : t("Your products are hidden while the balance is empty. Add money and they come back.")
     $("badge").hidden = !shop
     $("cash").checked = !shop?.no_cash
-    if (!shop) return
+    if (!shop) return start()
     for (const id of texts) $(id).value = shop[id]
-    if (shop.province && $("province").value != shop.province) { $("province").add(new Option(shop.province, shop.province)); $("province").value = shop.province }
+    choose(shop.province); pays()
     for (const id of prices) $(id).value = shop[id] / whole
     for (const id in pictures) { pictures[id] = shop[id]; shot(id) }
     if (S.shop) $("page").href = S.shop + encodeURIComponent(shop.slug)
@@ -70,6 +85,13 @@ async function seller() {
     $("empty").hidden = list.length > 0
   }
   await paint(await api("GET", "/me").catch((e) => { if (e.status == 404) return null; throw e }))
+  if (S.id_check) {
+    const { status, reason } = await api("GET", "", undefined, S.id_check), [page, place] = $("verify").getAttribute("href").split("#")
+    const ok = status == "waiting" || status == "passed"
+    $("send").href = page + "?back=" + encodeURIComponent(location.pathname) + (place ? "#" + place : "")
+    $("why").textContent = reason; $("need").hidden = ok
+    if (!ok) $("shop").parentNode.hidden = true
+  }
   $("main").hidden = false
   press($("shop"), async () => {
     const body = { payout, ...pictures, no_cash: !$("cash").checked }
@@ -78,6 +100,24 @@ async function seller() {
     await paint(await api("PUT", "/me", body))
     done("Saved")
   })
+  if (S.khqr) $("khqr").addEventListener("change", async () => {
+    const file = $("khqr").files[0]
+    if (!file) return
+    $("khqr").value = ""; $("save").disabled = true; say("")
+    try {
+      // Smaller and always JPEG, a photo of a phone is too big to send.
+      const photo = await createImageBitmap(file).catch(() => { throw new Error("This file is not a picture.") }), canvas = make("canvas"), size = Math.min(1, 1800 / Math.max(photo.width, photo.height))
+      canvas.width = photo.width * size; canvas.height = photo.height * size
+      const pen = canvas.getContext("2d")
+      pen.fillStyle = "#fff"; pen.fillRect(0, 0, canvas.width, canvas.height); pen.drawImage(photo, 0, 0, canvas.width, canvas.height)
+      const r = await fetch(S.khqr, { method: "POST", headers: { Accept: "application/json", "Content-Type": "image/jpeg" }, body: await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85)) }), out = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(out.error || "Something went wrong, try again.")
+      $("account").value = out.account; $("pay_name").value = out.name
+      pays(); done("Is this your name? Then press Save.")
+    } catch (error) { say(error.message) }
+    $("save").disabled = false
+  })
+  if (S.khqr) for (const id of ["account", "pay_name"]) $(id).addEventListener("input", pays)
   if (S.files) for (const id in pictures) $(id).addEventListener("change", async () => {
     const file = $(id).files[0], body = new FormData()
     if (!file) return

@@ -20,8 +20,11 @@ sellerapi.Config{UI: sellerui.New(sellerui.Config{Prefix: "/sell", Title: "Sok M
 | `Notify` | `string` | none; `"/api/notify"`: new orders on Telegram with `notify-api` |
 | `Header` | `template.HTML` | none; `storefrontui.Header(config)`: your own bar with logo and links |
 | `Files` | `string` | none; `"/api/files"`: logo and cover of the shop |
+| `Me` `Addresses` | `string` | none; `"/api/users/me"`, `"/api/addresses"`: a new shop starts with name, phone and address of the user |
+| `KHQR` | `string` | none; `"/api/shop/khqr"`: your route with `khqrapi.Read`, `POST` a picture gives `{"account", "name"}` |
 | `ShopURL` | `string` | none; `"/s/"`: link to the public page of the shop |
 | `VerifyURL` | `string` | none; `"/profile#check"`: where the owner sends an ID document |
+| `IDCheck` | `string` | none; `"/api/members/check"` of `member-api`: the form opens after the owner sent an ID document on `VerifyURL` |
 | `Provinces` | `[]string` | none = a text field; `sellerui.Cambodia` |
 | `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
 | `Scale` | `float64` | `1` |
