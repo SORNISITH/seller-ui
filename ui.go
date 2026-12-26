@@ -1,0 +1,114 @@
+// Package sellerui:
+//
+//	sellerapi.Config{UI: sellerui.New(sellerui.Config{Prefix: "/sell"})}
+//
+// Routes: GET /sell  GET /sell/admin
+// Custom: Config{Title: "Sok Market", Provinces: sellerui.Cambodia, CSS: ":root{--primary:#7a1f3d}", Lang: "km"}
+package sellerui
+
+import (
+	"bytes"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html/template"
+	"maps"
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+)
+
+//go:embed web
+var web embed.FS
+
+var pageTemplate = template.Must(template.ParseFS(web, "web/page.html"))
+
+// sheet [Private]: in every page, Firefox shows a page without style while it waits for a file.
+//
+//go:embed web/sell.css
+var sheet string
+
+// Cambodia [Public]: the provinces, for Config.Provinces.
+var Cambodia = []string{"Phnom Penh", "Banteay Meanchey", "Battambang", "Kampong Cham", "Kampong Chhnang", "Kampong Speu", "Kampong Thom", "Kampot", "Kandal", "Kep", "Koh Kong", "Kratie", "Mondulkiri", "Oddar Meanchey", "Pailin", "Preah Sihanouk", "Preah Vihear", "Prey Veng", "Pursat", "Ratanakiri", "Siem Reap", "Stung Treng", "Svay Rieng", "Takeo", "Tboung Khmum"}
+
+// Config [Public]: settings of the pages.
+type Config struct {
+	Prefix      string            // "/sell" (default)
+	Title       string            // "Shops" (default)
+	HomeURL     string            // "/" (default), link of the title
+	ProductsURL string            // "/shop#/admin/products", where a seller adds products
+	OrdersURL   string            // "/shop#/admin"
+	Notify      string            // "/api/notify", notify-api: new orders on Telegram
+	Provinces   []string          // sellerui.Cambodia; nil -> a text field
+	Theme       string            // "auto" (default) | "light" | "dark"
+	Scale       float64           // 1 (default), 1.25 is bigger
+	CSS         string            // ":root{--primary:#a30}"
+	Lang        string            // "en" (default) | "km"
+	Texts       map[string]string // {"Open my shop": "Start"}, English text -> your text
+}
+
+// Module [Public]: pages for sellers and for the owner of the market.
+type Module struct{ config Config }
+
+// New [Public]: creates the pages.
+func New(config Config) *Module {
+	for value, fallback := range map[*string]string{&config.Prefix: "/sell", &config.Title: "Shops", &config.HomeURL: "/", &config.Theme: "auto", &config.Lang: "en"} {
+		if *value == "" {
+			*value = fallback
+		}
+	}
+	if config.Scale == 0 {
+		config.Scale = 1
+	}
+	return &Module{config}
+}
+
+// Mount [Public]: mounts the pages; called by seller-api.
+func (m *Module) Mount(router gin.IRouter, api, login, currency string, fee, credit int64, topUp, payout, admin bool) error {
+	c := m.config
+	if c.Theme != "auto" && c.Theme != "light" && c.Theme != "dark" {
+		return fmt.Errorf("seller-ui: unknown Theme %q", c.Theme)
+	}
+	if !(c.Scale >= 0.5 && c.Scale <= 3) {
+		return errors.New("seller-ui: Scale must be 0.5 to 3")
+	}
+	texts := map[string]string{}
+	if c.Lang != "en" {
+		source, err := web.ReadFile("web/" + c.Lang + ".json")
+		if err != nil {
+			return fmt.Errorf("seller-ui: unknown Lang %q", c.Lang)
+		}
+		if err := json.Unmarshal(source, &texts); err != nil {
+			return fmt.Errorf("seller-ui: %w", err)
+		}
+	}
+	maps.Copy(texts, c.Texts)
+	base := ""
+	if group, ok := router.(interface{ BasePath() string }); ok {
+		base = strings.TrimRight(group.BasePath(), "/")
+	}
+	base += c.Prefix
+	for path, boss := range map[string]bool{"": false, "/admin": true} {
+		if boss && !admin {
+			continue
+		}
+		var page bytes.Buffer
+		if err := pageTemplate.Execute(&page, map[string]any{"Config": c, "CSS": template.CSS(fmt.Sprintf(":root{--scale:%g}", c.Scale) + sheet + c.CSS), "Base": base, "Admin": boss, "TopUp": topUp, "Payout": payout,
+			"Settings": map[string]any{"admin": boss, "api": api, "login": login, "currency": currency, "fee": fee, "credit": credit, "lang": c.Lang, "texts": texts, "notify": c.Notify}}); err != nil {
+			return fmt.Errorf("seller-ui: %w", err)
+		}
+		router.GET(c.Prefix+path, func(g *gin.Context) { g.Data(http.StatusOK, "text/html; charset=utf-8", page.Bytes()) })
+	}
+	script, err := web.ReadFile("web/sell.js")
+	if err != nil {
+		return fmt.Errorf("seller-ui: %w", err)
+	}
+	router.GET(c.Prefix+"/web/sell.js", func(g *gin.Context) {
+		g.Header("Cache-Control", "no-cache")
+		g.Header("X-Content-Type-Options", "nosniff")
+		g.Data(http.StatusOK, "text/javascript; charset=utf-8", script)
+	})
+	return nil
+}

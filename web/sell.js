@@ -1,0 +1,136 @@
+const S = JSON.parse(document.getElementById("settings").textContent)
+const $ = (id) => document.getElementById(id)
+const t = (text, vars = {}) => Object.entries(vars).reduce((out, [k, v]) => out.replaceAll(`{${k}}`, v), S.texts[text] || text)
+for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.textContent)
+for (const e of document.querySelectorAll("[placeholder],[aria-label]")) for (const a of ["placeholder", "aria-label"]) if (e.hasAttribute(a)) e.setAttribute(a, t(e.getAttribute(a)))
+const make = (tag, text, name) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (name) e.className = name; return e }
+const say = (message) => { (document.querySelector("dialog[open] .error") || $("error")).textContent = message ? t(message) : "" }
+const done = (message) => { $("said").textContent = t(message) }
+
+async function api(method, path, body, from = S.api) {
+  let r
+  try { r = await fetch(from + path, { method, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: body && JSON.stringify(body) }) } catch { throw new Error("No connection, try again.") }
+  const data = r.status == 204 ? null : await r.json().catch(() => ({}))
+  if (r.status == 401) { location.href = S.login; throw new Error("Please sign in.") }
+  if (!r.ok) throw Object.assign(new Error(data.error || "Something went wrong, try again."), { status: r.status })
+  return data
+}
+
+// press: one click, one request; errors go to the page.
+const press = (e, fn) => e?.addEventListener(e.tagName == "FORM" ? "submit" : "click", async (event) => {
+  event.preventDefault()
+  const button = e.tagName == "FORM" ? e.querySelector(".main") : e
+  if (button.disabled) return
+  button.disabled = true
+  say(""); $("said").textContent = ""
+  try { await fn() } catch (error) { say(error.message) }
+  button.disabled = false
+})
+
+const whole = ["KHR", "VND", "JPY", "KRW"].includes(S.currency) ? 1 : 100
+const format = new Intl.NumberFormat(S.lang, { style: "currency", currency: S.currency, currencyDisplay: "narrowSymbol", minimumFractionDigits: whole == 1 ? 0 : 2, maximumFractionDigits: whole == 1 ? 0 : 2 })
+const money = (cents) => format.format(cents / whole)
+const cents = (id) => Math.round(Number($(id).value) * whole)
+const percent = (fee) => `${fee / 100}\u00a0%`
+const kinds = { fee: "Fee", back: "Fee given back", topup: "You added money", coupon: "Coupon paid by us", split: "Fee taken from the payment", change: "Changed by us" }
+const lines = (list) => list.map((e) => {
+  const tr = make("tr"), what = make("td", t(kinds[e.kind] || e.kind), "wrap")
+  what.append(make("small", [e.ref && t("Order") + " " + e.ref.slice(0, 8).toUpperCase(), e.note].filter(Boolean).join(", ")))
+  tr.append(make("td", new Date(e.created_at).toLocaleDateString(S.lang, { dateStyle: "medium" })), what, make("td", money(e.cents), "num " + (e.cents < 0 ? "neg" : "pos")))
+  return tr
+})
+const states = { waiting: ["Waiting", "warn"], open: ["Open", "ok"], blocked: ["Blocked", "bad"] }
+
+async function seller() {
+  const texts = ["name", "phone", "about", "province", "address", "account", "pay_name", "payout"].filter($), prices = ["near_cents", "far_cents", "free_cents"]
+  let payout = ""
+  const paint = async (shop) => {
+    payout = shop?.payout || ""
+    for (const e of document.querySelectorAll("[data-own]")) e.hidden = !shop
+    $("title").textContent = shop ? shop.name : t("Open your shop")
+    $("save").textContent = t(shop ? "Save" : "Open my shop")
+    $("cost").textContent = t("We take {fee} of the price of the goods from your balance when a buyer orders with cash or pays. A cancelled order gives it back.", { fee: percent(shop ? shop.fee : S.fee) })
+    $("limit").textContent = S.credit ? t("Your products are hidden when the balance is at {limit}. Add money and they come back.", { limit: money(-S.credit) }) : t("Your products are hidden while the balance is empty. Add money and they come back.")
+    $("badge").hidden = !shop
+    $("cash").checked = !shop?.no_cash
+    if (!shop) return
+    for (const id of texts) $(id).value = shop[id]
+    if (shop.province && $("province").value != shop.province) { $("province").add(new Option(shop.province, shop.province)); $("province").value = shop.province }
+    for (const id of prices) $(id).value = shop[id] / whole
+    const [text, look] = states[shop.status]
+    $("badge").textContent = t(text); $("badge").className = "badge " + look
+    $("balance").textContent = money(shop.balance)
+    $("tell").textContent = shop.status == "waiting" ? t("We look at your shop first. You can add products already.") : shop.status == "blocked" ? t("Your shop is blocked.") + " " + shop.reason : !shop.sells ? t("Your products are hidden: the balance is too low. Add money.") : ""
+    $("tell").hidden = !$("tell").textContent
+    const list = await api("GET", "/me/money")
+    $("money").replaceChildren(...lines(list))
+    $("empty").hidden = list.length > 0
+  }
+  await paint(await api("GET", "/me").catch((e) => { if (e.status == 404) return null; throw e }))
+  $("main").hidden = false
+  press($("shop"), async () => {
+    const body = { payout, no_cash: !$("cash").checked }
+    for (const id of texts) body[id] = $(id).value
+    for (const id of prices) body[id] = cents(id)
+    await paint(await api("PUT", "/me", body))
+    done("Saved")
+  })
+  press($("topup"), async () => { location.href = (await api("POST", "/me/topup", { cents: cents("amount") })).url })
+  if (S.notify) {
+    const state = async () => {
+      const { telegram } = await api("GET", "", undefined, S.notify)
+      $("telegram").hidden = telegram == "off"
+      $("t_state").textContent = t(telegram == "connected" ? "Every new order comes to your Telegram." : "Get every new order on Telegram: open the link and press Start.")
+      $("connect").textContent = t(telegram == "connected" ? "Stop" : "Connect Telegram")
+      return telegram
+    }
+    let now = await state().catch(() => "off")
+    press($("connect"), async () => {
+      if (now == "connected") await api("DELETE", "/telegram", undefined, S.notify)
+      else location.href = (await api("POST", "/telegram", undefined, S.notify)).link
+      now = await state()
+    })
+  }
+}
+
+async function admin() {
+  let page = 1, open
+  $("fee").textContent = percent(S.fee)
+  const load = async () => {
+    const { shops, income } = await api("GET", "/admin?" + new URLSearchParams({ status: $("status").value, q: $("q").value.trim(), page }))
+    $("income").textContent = money(income)
+    $("empty").hidden = shops.length > 0
+    $("more").hidden = shops.length < 50
+    $("rows").replaceChildren(...shops.map((s) => {
+      const tr = make("tr"), name = make("td"), state = make("td"), act = make("td")
+      const look = make("button", s.name, "link"); look.type = "button"
+      press(look, () => show(s))
+      name.append(look, make("small", s.province))
+      state.append(make("span", t(states[s.status][0]), "badge " + states[s.status][1]))
+      if (s.status == "open" && !s.sells) state.append(make("small", t("hidden, no balance")))
+      const lost = make("td", s.orders ? t("{n} of {all}", { n: `${s.cancelled} (${Math.round(s.cancelled * 100 / s.orders)}\u00a0%)`, all: s.orders }) : "", "num")
+      if (s.got) lost.append(make("small", t("Buyers got it anyway: {n}", { n: s.got }), "neg"))
+      if (s.status == "waiting") { const yes = make("button", t("Open the shop"), "go"); yes.type = "button"; press(yes, async () => { await api("PUT", "/admin/" + encodeURIComponent(s.id), { status: "open", fee: s.fee }); await load() }); act.append(yes) }
+      tr.append(name, make("td", s.phone), state, make("td", percent(s.fee < 0 ? S.fee : s.fee), "num"), make("td", money(s.balance), "num " + (s.balance < 0 ? "neg" : "")), lost, act)
+      return tr
+    }))
+  }
+  const show = async (s) => {
+    open = s
+    $("o_name").textContent = s.name
+    $("facts").replaceChildren(...[["Phone", s.phone], ["Address", [s.address, s.province].filter(Boolean).join(", ")], ["Account for KHQR", s.account], ["Name of the account", s.pay_name], ["ABA account", s.payout], ["About the shop", s.about], ["Balance", money(s.balance)]].filter(([, v]) => v).flatMap(([k, v]) => [make("dt", t(k)), make("dd", v)]))
+    $("o_status").value = s.status; $("o_reason").value = s.reason; $("o_fee").value = s.fee < 0 ? "" : s.fee / 100
+    if (!$("one").open) $("one").showModal()
+    $("money").replaceChildren(...lines(await api("GET", `/admin/${encodeURIComponent(s.id)}/money`)))
+  }
+  const save = async (method, path, body) => { const s = await api(method, `/admin/${encodeURIComponent(open.id)}${path}`, body); await Promise.all([show(s), load()]) }
+  press($("set"), () => save("PUT", "", { status: $("o_status").value, reason: $("o_reason").value, fee: $("o_fee").value === "" ? -1 : Math.round(Number($("o_fee").value) * 100) }))
+  press($("add"), async () => { await save("POST", "/money", { cents: cents("a_amount"), note: $("a_note").value }); $("add").reset() })
+  press($("close"), async () => $("one").close())
+  press($("find"), async () => { page = 1; await load() })
+  press($("more"), async () => { page++; await load() })
+  await load()
+  $("main").hidden = false
+}
+
+(S.admin ? admin : seller)().catch((error) => say(error.message))

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="{{.Config.Lang}}" data-theme="{{.Config.Theme}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Config.Title}}</title>
+<style>{{.CSS}}</style>
+</head>
+<body>
+<div class="page">
+<header class="top"><a href="{{.Config.HomeURL}}">{{.Config.Title}}</a><nav>{{if .Admin}}{{else}}{{if .Config.ProductsURL}}<a href="{{.Config.ProductsURL}}" data-t data-own hidden>My products</a>{{end}}{{if .Config.OrdersURL}}<a href="{{.Config.OrdersURL}}" data-t data-own hidden>My orders</a>{{end}}{{end}}</nav></header>
+<p id="error" class="error" role="alert"></p>
+<p id="said" class="said" role="status"></p>
+<main id="main" hidden>
+{{if .Admin}}
+<div class="toolbar"><h1 data-t>Shops</h1><form id="find" class="row"><select id="status"><option value="" data-t>All</option><option value="waiting" data-t>Waiting</option><option value="open" data-t>Open</option><option value="blocked" data-t>Blocked</option></select><input id="q" type="search" placeholder="Name or phone" aria-label="Name or phone"><button class="main" data-t>Search</button></form></div>
+<div class="cards"><div class="card"><div class="k" data-t>Your fees this month</div><div class="v" id="income"></div></div><div class="card"><div class="k" data-t>Normal fee</div><div class="v" id="fee"></div></div></div>
+<section class="panel"><div class="pb"><table><thead><tr><th data-t>Shop</th><th data-t>Phone</th><th data-t>Status</th><th class="num" data-t>Fee</th><th class="num" data-t>Balance</th><th class="num" data-t>Cancelled</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" class="empty" hidden data-t>Nothing here.</p></section>
+<p><button type="button" id="more" hidden data-t>Next page</button></p>
+<dialog id="one"><h2 class="ph"><span id="o_name"></span><button type="button" id="close" data-t>Close</button></h2><p class="error" role="alert"></p>
+  <dl id="facts"></dl>
+  <form id="set" class="pad form"><div class="two"><label><span data-t>Status</span><select id="o_status"><option value="waiting" data-t>Waiting</option><option value="open" data-t>Open</option><option value="blocked" data-t>Blocked</option></select></label><label><span data-t>Own fee in percent, empty = normal</span><input id="o_fee" type="number" min="0" max="100" step="0.01"></label></div><label><span data-t>Reason, the seller reads it</span><input id="o_reason" maxlength="500"></label><p><button class="main primary" data-t>Save</button></p></form>
+  <form id="add" class="pad form"><b data-t>You got money from this shop</b><div class="two"><label><span data-t>Amount, below zero takes it away</span><input id="a_amount" type="number" step="any" required></label><label><span data-t>Note</span><input id="a_note" maxlength="500"></label></div><p><button class="main" data-t>Add to the balance</button></p></form>
+  <div class="pb"><table><tbody id="money"></tbody></table></div>
+</dialog>
+{{else}}
+<div class="toolbar"><h1 id="title"></h1><span id="badge" class="badge"></span></div>
+<div id="tell" class="warnbox" hidden></div>
+<div class="halves">
+  <section class="panel"><h2 class="ph" data-t>Your shop</h2>
+    <form id="shop" class="pad form">
+      <div class="two"><label><span data-t>Name of the shop</span><input id="name" required maxlength="100"></label><label><span data-t>Phone</span><input id="phone" type="tel" required maxlength="30" autocomplete="tel"></label></div>
+      <label><span data-t>About the shop</span><textarea id="about" rows="3" maxlength="2000"></textarea></label>
+      <div class="two"><label><span data-t>Province</span>{{if .Config.Provinces}}<select id="province" required><option value=""></option>{{range .Config.Provinces}}<option value="{{.}}" data-t>{{.}}</option>{{end}}</select>{{else}}<input id="province" required maxlength="100">{{end}}</label><label><span data-t>Address</span><input id="address" maxlength="300"></label></div>
+      <b data-t>Buyers pay to you</b>
+      <div class="two"><label><span data-t>Bakong account, or the text of your KHQR</span><input id="account" maxlength="600" placeholder="ann_shop@aclb" autocomplete="off"></label><label><span data-t>Name of the account, English letters</span><input id="pay_name" maxlength="25" autocomplete="off"></label></div>
+      {{if .Payout}}<label><span data-t>ABA account, digits only</span><input id="payout" maxlength="30" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label><p class="hint" data-t>With an ABA account the bank pays you at once and takes our fee from the payment, not from your balance.</p>{{end}}
+      <label class="check"><input type="checkbox" id="cash"> <b data-t>Buyers can also pay when it arrives</b></label>
+      <b data-t>Delivery</b>
+      <div class="two"><label><span data-t>Price inside your province</span><input id="near_cents" data-money type="number" min="0" step="any" required value="0"></label><label><span data-t>Price to other provinces</span><input id="far_cents" data-money type="number" min="0" step="any" required value="0"></label></div>
+      <label><span data-t>Free delivery from this price, 0 = never</span><input id="free_cents" data-money type="number" min="0" step="any" required value="0"></label>
+      <p><button class="main primary" id="save"></button></p>
+    </form>
+  </section>
+  <div>
+    <section class="panel" id="how"><h2 class="ph" data-t>How it works</h2><ol class="pad steps"><li data-t>You open a shop and add your products.</li><li data-t>The buyer pays the money to you, by KHQR or cash.</li><li id="cost"></li><li id="limit"></li></ol></section>
+    <section class="panel" data-own hidden><h2 class="ph"><span data-t>Balance</span><b id="balance"></b></h2>
+      {{if .TopUp}}<form id="topup" class="pad form"><label><span data-t>Add money</span><input id="amount" type="number" min="1" step="any" value="10" required></label><p><button class="main primary" data-t>Pay with KHQR</button></p></form>{{end}}
+      <div class="pb"><table><tbody id="money"></tbody></table></div><p id="empty" class="empty" data-t>Nothing here.</p></section>
+    {{if .Config.Notify}}<section class="panel" id="telegram" hidden><h2 class="ph" data-t>Messages on Telegram</h2><div class="pad"><p class="hint" id="t_state"></p><p><button type="button" id="connect"></button></p></div></section>{{end}}
+  </div>
+</div>
+{{end}}
+</main>
+</div>
+<script type="application/json" id="settings">{{.Settings}}</script>
+<script type="module" src="{{.Base}}/web/sell.js"></script>
+</body>
+</html>

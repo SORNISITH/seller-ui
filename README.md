@@ -1,0 +1,58 @@
+# seller-ui: Pages for seller-api
+
+Two pages for `seller-api`. A seller opens a shop, sets bank account and delivery prices, and sees the balance. You open or block shops, set fees and add money.
+
+![Own shop](screenshot.png)
+
+## Configuration
+
+```go
+sellerapi.Config{UI: sellerui.New(sellerui.Config{Prefix: "/sell", Title: "Sok Market", Provinces: sellerui.Cambodia})}
+```
+
+### Config
+
+| Field | Type | Default |
+| --- | --- | --- |
+| `Prefix` | `string` | `"/sell"` |
+| `Title` `HomeURL` | `string` | `"Shops"`, `"/"` |
+| `ProductsURL` `OrdersURL` | `string` | none; links for a seller |
+| `Notify` | `string` | none; `"/api/notify"`: new orders on Telegram with `notify-api` |
+| `Provinces` | `[]string` | none = a text field; `sellerui.Cambodia` |
+| `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
+| `Scale` | `float64` | `1` |
+| `CSS` | `string` | none |
+| `Lang` | `string` | `"en"`, `"km"` |
+| `Texts` | `map[string]string` | none; changes a text |
+
+## Custom
+
+```go
+sellerui.Config{
+	CSS:   ":root{--primary:#7a1f3d}",
+	Texts: map[string]string{"Open my shop": "Start selling"}, // all texts: web/page.html, web/sell.js
+}
+```
+
+## API
+
+- `sellerui.New(config Config) *Module`
+- `(m *Module) Mount(router gin.IRouter, api, login, currency string, fee, credit int64, topUp, payout, admin bool) error`: called by `seller-api`
+- `sellerui.Cambodia`: 25 provinces
+
+## Endpoints
+
+| Method | Path | Returns |
+| --- | --- | --- |
+| `GET` | `/sell` | page of the seller |
+| `GET` | `/sell/admin` | page of the owner, needs `sellerapi.Config{Admin}` |
+| `GET` | `/sell/web/sell.js` | script |
+
+## Theme
+
+Colors, font, gap, corners, borders and shadows come from [theme-ui](https://github.com/SORNISITH/theme-ui). Without it: the default look, light or dark.
+
+```go
+themeui.New(themeui.Config{Router: router, Theme: themeui.Nord}).Init() // all UI modules
+sellerui.Config{CSS: themeui.Dracula.CSS()}    // only this one
+```
