@@ -1,5 +1,7 @@
 # seller-ui: Pages for seller-api
 
+**[Example](https://sornisith.github.io/example/seller-ui)**
+
 Two pages for `seller-api`. A seller opens a shop, sets bank account and delivery prices, and sees the balance. You open or block shops, set fees and add money.
 
 ![Own shop](screenshot.png)
