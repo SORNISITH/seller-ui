@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <title>{{.Config.Title}}</title>
 <style>{{.CSS}}</style>
+<link rel="expect" href="#all" blocking="render">
 </head>
 <body>
 {{.Config.Header}}
@@ -65,5 +66,5 @@
 </div>
 <script type="application/json" id="settings">{{.Settings}}</script>
 <script type="module" src="{{.Base}}/web/sell.js"></script>
-</body>
+<i id="all" hidden></i></body>
 </html>
