@@ -9,7 +9,8 @@ const done = (message) => { $("said").textContent = t(message) }
 
 async function api(method, path, body, from = S.api) {
   let r
-  try { r = await fetch(from + path, { method, headers: { "Content-Type": "application/json", Accept: "application/json" }, body: body && JSON.stringify(body) }) } catch { throw new Error("No connection, try again.") }
+  const form = body instanceof FormData
+  try { r = await fetch(from + path, { method, headers: { ...(!form && { "Content-Type": "application/json" }), Accept: "application/json" }, body: form ? body : body && JSON.stringify(body) }) } catch { throw new Error("No connection, try again.") }
   const data = r.status == 204 ? null : await r.json().catch(() => ({}))
   if (r.status == 401) { location.href = S.login; throw new Error("Please sign in.") }
   if (!r.ok) throw Object.assign(new Error(data.error || "Something went wrong, try again."), { status: r.status })
@@ -42,6 +43,64 @@ const lines = (list) => list.map((e) => {
 })
 const states = { waiting: ["Waiting", "warn"], open: ["Open", "ok"], blocked: ["Blocked", "bad"] }
 
+// small: a JPEG of a picture, a photo of a phone is too big to send.
+const small = async (file) => {
+  const photo = await createImageBitmap(file).catch(() => { throw new Error("This file is not a picture.") }), canvas = make("canvas"), size = Math.min(1, 1800 / Math.max(photo.width, photo.height))
+  canvas.width = photo.width * size; canvas.height = photo.height * size
+  const pen = canvas.getContext("2d")
+  pen.fillStyle = "#fff"; pen.fillRect(0, 0, canvas.width, canvas.height); pen.drawImage(photo, 0, 0, canvas.width, canvas.height)
+  return new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85))
+}
+
+const papers = { id_card: "ID card", passport: "Passport", business: "Business license" }
+const shots = { id_card: ["Front of the card", "Back of the card", "Photo of you, holding the document"], passport: ["Page with your photo", "Photo of you, holding the document"] }
+const genders = { male: "Male", female: "Female" }
+
+// papersForm: the first step, sends the ID document; sent runs after it.
+function papersForm(check, sent) {
+  const form = $("doc").elements, nameOf = (p) => [p?.last_name, p?.first_name].filter(Boolean).join(" ")
+  let person = null, typed = false, turn = 0
+  // scan: reads the card, so the seller writes less; it is never needed.
+  const scan = async (file) => {
+    if (!file || person) return
+    const mine = ++turn
+    $("found").textContent = t("We read your document…")
+    try {
+      const r = await fetch(S.read_id, { method: "POST", headers: { Accept: "application/json", "Content-Type": "image/jpeg" }, body: await small(file) })
+      if (!r.ok) throw new Error()
+      const found = await r.json()
+      if (mine != turn) return
+      person = found
+      if (!typed) form.name.value = nameOf(person)
+      $("found").textContent = "✓ " + [nameOf(person), person.birthday && new Date(person.birthday + "T00:00").toLocaleDateString(S.lang, { dateStyle: "medium" }), t(genders[person.sex] || "")].filter(Boolean).join(", ") + ". " + t("Is it right? If not, change the name.")
+    } catch { if (mine == turn) $("found").textContent = t("We cannot read this picture. You can still send it: write your name below.") }
+  }
+  const draw = () => $("shots").replaceChildren(...(shots[form.kind.value] || ["Document"]).map((text, i, all) => {
+    const label = make("label"), input = make("input")
+    Object.assign(input, { type: "file", name: "file", required: true, accept: "image/jpeg,image/png,image/webp" })
+    label.append(make("span", t(text)), input)
+    // The last picture is the face, there is nothing to read.
+    if (S.read_id && i < all.length - 1) input.onchange = () => { if (!i) person = null; scan(input.files[0]) }
+    return label
+  }))
+  // keep: empty details of the profile get what is on the card.
+  const keep = async (wrote) => {
+    if (!S.me || !person || wrote != nameOf(person)) return
+    const me = await api("GET", "", undefined, S.me)
+    const more = { ...(!me.first_name && !me.last_name && { first_name: person.first_name, last_name: person.last_name }), ...(!me.birthday && person.birthday && { birthday: person.birthday }), ...(!me.gender && person.sex && { gender: genders[person.sex] }) }
+    if (Object.keys(more).length) await api("PUT", "", more, S.me)
+  }
+  form.kind.replaceChildren(...check.kinds.map((k) => new Option(t(papers[k] || k), k)))
+  form.kind.onchange = () => { person = null; $("found").textContent = ""; draw() }
+  form.name.oninput = () => { typed = true }
+  draw()
+  press($("doc"), async () => {
+    const wrote = form.name.value.trim(), next = await api("POST", "", new FormData($("doc")), S.id_check)
+    await keep(wrote).catch(() => {}) // the documents are sent already
+    await sent(next, wrote)
+  })
+}
+
 async function seller() {
   const texts = ["name", "phone", "about", "province", "address", "account", "pay_name", "payout"].filter($), prices = ["near_cents", "far_cents", "free_cents"]
   let payout = "", pictures = { image: "", cover: "" }
@@ -52,33 +111,43 @@ async function seller() {
     $("province").value = value
   }
   // start: a new shop begins with what we know about the person.
-  const start = async () => {
+  const start = async (person = "") => {
     const [me, [home] = []] = await Promise.all([S.me && api("GET", "", undefined, S.me).catch(() => null), S.addresses ? api("GET", "", undefined, S.addresses).catch(() => []) : []])
-    const name = me ? [me.first_name, me.last_name].filter(Boolean).join(" ") : ""
+    const name = person || (me ? [me.first_name, me.last_name].filter(Boolean).join(" ") : "")
     $("phone").value = me?.phone || home?.phone || ""
     if (/^[ -~]{1,25}$/.test(name)) $("pay_name").value = name.toUpperCase()
     if (!home) return
     choose(home.province)
     $("address").value = [home.line, home.village, home.commune, home.district].filter(Boolean).join(", ")
   }
-  // steps: what a shop needs before it sells, gone when it is open.
+  // steps: what is done and what is missing before a shop sells; closed when all is done.
   let check = null
   const steps = (shop) => {
     $("seal").hidden = !shop || check?.status != "passed"
     $("seal").title = $("seal").ariaLabel = t("Verified")
-    const id = check?.status, list = [
-      ...(S.id_check ? [["ID card", id == "passed" ? "Verified" : id == "waiting" ? "We look at it" : "Send it first", id == "passed"]] : []),
-      ["Name, phone and address", shop ? "Saved" : "Not yet", !!shop],
-      ...(S.need_khqr ? [["KHQR", shop?.account || shop?.payout ? "Saved" : "Not yet", !!(shop?.account || shop?.payout)]] : []),
-      ["We open your shop", shop?.status == "open" ? "Open" : "After the other steps", shop?.status == "open"]]
-    $("setup").hidden = shop?.status == "blocked" || list.every(([, , ok]) => ok)
-    $("steps").replaceChildren(...list.map(([name, state, ok], i) => {
-      const li = make("li", null, ok ? "done" : "")
-      li.append(make("i", ok ? "✓" : i + 1), make("b", t(name)), make("small", t(state)))
+    const sent = !S.id_check || ["waiting", "passed"].includes(check?.status), paid = shop?.account || shop?.payout
+    // name, done, text when it is not "Missing", where to do it
+    const list = [
+      ...(S.id_check ? [["ID card", check?.status == "passed", check?.status == "waiting" && "We look at it", "#at_id"]] : []),
+      ...(S.need_khqr ? [["KHQR", !!paid, "", sent && "#at_khqr"]] : []),
+      ["Contact info", !!(shop?.name && shop.phone && shop.province && shop.address), "", sent && "#at_contact"]]
+    for (const e of document.querySelectorAll(".stage")) { const n = list.findIndex(([name]) => name == { at_id: "ID card", at_khqr: "KHQR", at_contact: "Contact info" }[e.id]); e.querySelector("i").textContent = n + 1 || ""; e.querySelector("i").hidden = n < 0 }
+    const missing = list.filter(([, ok, state]) => !ok && !state).map(([name]) => t(name)), open = shop?.status == "open"
+    list.push(["We open your shop", open, shop?.status == "blocked" ? "Blocked" : missing.length ? "After the other steps" : "We look at it"])
+    const ready = list.filter(([, ok]) => ok).length
+    $("setup").open = ready < list.length
+    $("count").textContent = t("{n} of {all} steps done", { n: ready, all: list.length })
+    $("count").className = "badge " + (ready == list.length ? "ok" : "warn")
+    $("left").textContent = missing.length ? t("Missing: {list}", { list: missing.join(" · ") }) : shop?.status == "waiting" ? t("You did everything. We look at your shop now.") : ""
+    $("left").hidden = !$("left").textContent
+    $("steps").replaceChildren(...list.map(([name, ok, state, at], i) => {
+      const lost = !ok && !state, li = make("li", null, ok ? "done" : lost ? "lost" : ""), title = make("b")
+      if (lost && at) { const a = make("a", t(name)); a.href = at; title.append(a) } else title.textContent = t(name)
+      li.append(make("i", ok ? "✓" : lost ? "!" : i + 1), title, make("small", t(ok ? "Done" : state || "Missing")))
       return li
     }))
   }
-  const paint = async (shop) => {
+  const paint = async (shop, person) => {
     steps(shop)
     payout = shop?.payout || ""
     for (const e of document.querySelectorAll("[data-own]")) e.hidden = !shop
@@ -88,7 +157,7 @@ async function seller() {
     $("limit").textContent = S.credit ? t("Your products are hidden when the balance is at {limit}. Add money and they come back.", { limit: money(-S.credit) }) : t("Your products are hidden while the balance is empty. Add money and they come back.")
     $("badge").hidden = !shop
     $("cash").checked = !shop?.no_cash
-    if (!shop) return start()
+    if (!shop) return start(person)
     for (const id of texts) $(id).value = shop[id]
     choose(shop.province); pays()
     for (const id of prices) $(id).value = shop[id] / whole
@@ -103,15 +172,25 @@ async function seller() {
     $("money").replaceChildren(...lines(list))
     $("empty").hidden = list.length > 0
   }
+  // gate: the form of the shop opens after the ID document is sent.
+  const gate = () => {
+    const ok = !S.id_check || ["waiting", "passed"].includes(check.status)
+    if (S.id_check) { $("need").hidden = ok; $("why").textContent = check.reason }
+    $("shop").parentNode.hidden = !ok
+  }
   if (S.id_check) check = await api("GET", "", undefined, S.id_check)
-  await paint(await api("GET", "/me").catch((e) => { if (e.status == 404) return null; throw e }))
+  const mine = () => api("GET", "/me").catch((e) => { if (e.status == 404) return null; throw e })
+  gate()
+  await paint(await mine())
   if (S.id_check) {
-    const { status, reason, keep } = check, [page, place] = $("verify").getAttribute("href").split("#")
-    const ok = status == "waiting" || status == "passed"
-    $("send").href = page + "?back=" + encodeURIComponent(location.pathname) + (place ? "#" + place : "")
-    $("safe").textContent = t(keep ? "Only our staff sees the pictures. We keep them encrypted until you delete your account." : "Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.")
-    $("why").textContent = reason; $("need").hidden = ok
-    if (!ok) $("shop").parentNode.hidden = true
+    $("safe").textContent = t(check.keep ? "Only our staff sees the pictures. We keep them encrypted until you delete your account." : "Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.")
+    papersForm(check, async (now, person) => {
+      check = now; gate()
+      await paint(await mine(), person)
+      done("We have your documents. Now fill in your shop.")
+      const next = $("khqr") || $("account")
+      next.focus({ preventScroll: true }); $("setup").scrollIntoView()
+    })
   }
   $("main").hidden = false
   press($("shop"), async () => {
@@ -127,12 +206,7 @@ async function seller() {
     if (!file) return
     $("khqr").value = ""; $("save").disabled = true; say("")
     try {
-      // Smaller and always JPEG, a photo of a phone is too big to send.
-      const photo = await createImageBitmap(file).catch(() => { throw new Error("This file is not a picture.") }), canvas = make("canvas"), size = Math.min(1, 1800 / Math.max(photo.width, photo.height))
-      canvas.width = photo.width * size; canvas.height = photo.height * size
-      const pen = canvas.getContext("2d")
-      pen.fillStyle = "#fff"; pen.fillRect(0, 0, canvas.width, canvas.height); pen.drawImage(photo, 0, 0, canvas.width, canvas.height)
-      const r = await fetch(S.khqr, { method: "POST", headers: { Accept: "application/json", "Content-Type": "image/jpeg" }, body: await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.85)) }), out = await r.json().catch(() => ({}))
+      const r = await fetch(S.khqr, { method: "POST", headers: { Accept: "application/json", "Content-Type": "image/jpeg" }, body: await small(file) }), out = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(out.error || "Something went wrong, try again.")
       $("account").value = out.account; $("pay_name").value = out.name
       pays(); done("Is this your name? Then press Save.")

@@ -44,8 +44,9 @@ type Config struct {
 	KHQR        string            // "/api/shop/khqr", your route with khqrapi.Read: POST a picture, gives {"account", "name"}; "" -> only text fields
 	NeedKHQR    bool              // true -> a shop is not saved without KHQR or ABA account; your server must refuse it too
 	ShopURL     string            // "/s/", the address of the shop is added: link to its public page
-	VerifyURL   string            // "/profile#check", where the owner sends an ID document
-	IDCheck     string            // "/api/members/check" of member-api: a new shop first needs an ID document, sent on VerifyURL; your server must refuse the shop too
+	VerifyURL   string            // "/profile#check", link "Verify my ID"
+	IDCheck     string            // "/api/members/check" of member-api: a new shop first needs an ID document, sent on this page; your server must refuse the shop too
+	ReadID      string            // "/api/shop/id", your route with idcardapi.Read: POST a picture, gives {"first_name", "last_name", "birthday", "sex"} and fills in the forms; "" -> the seller writes
 	HomeURL     string            // "/" (default), link of the title
 	ProductsURL string            // "/shop#/admin/products", where a seller adds products
 	OrdersURL   string            // "/shop#/admin"
@@ -83,9 +84,6 @@ func (m *Module) Mount(router gin.IRouter, api, login, currency string, fee, cre
 	if !(c.Scale >= 0.5 && c.Scale <= 3) {
 		return errors.New("seller-ui: Scale must be 0.5 to 3")
 	}
-	if c.IDCheck != "" && c.VerifyURL == "" {
-		return errors.New("seller-ui: IDCheck needs VerifyURL")
-	}
 	texts := map[string]string{}
 	if c.Lang != "en" {
 		source, err := web.ReadFile("web/" + c.Lang + ".json")
@@ -108,7 +106,7 @@ func (m *Module) Mount(router gin.IRouter, api, login, currency string, fee, cre
 		}
 		var page bytes.Buffer
 		if err := pageTemplate.Execute(&page, map[string]any{"Config": c, "CSS": template.CSS(fmt.Sprintf(":root{--scale:%g}", c.Scale) + sheet + c.CSS), "Base": base, "Admin": boss, "TopUp": topUp, "Payout": payout,
-			"Settings": map[string]any{"admin": boss, "api": api, "login": login, "currency": currency, "fee": fee, "credit": credit, "lang": c.Lang, "texts": texts, "notify": c.Notify, "files": c.Files, "me": c.Me, "addresses": c.Addresses, "khqr": c.KHQR, "need_khqr": c.NeedKHQR, "id_check": c.IDCheck, "shop": c.ShopURL}}); err != nil {
+			"Settings": map[string]any{"admin": boss, "api": api, "login": login, "currency": currency, "fee": fee, "credit": credit, "lang": c.Lang, "texts": texts, "notify": c.Notify, "files": c.Files, "me": c.Me, "addresses": c.Addresses, "khqr": c.KHQR, "need_khqr": c.NeedKHQR, "id_check": c.IDCheck, "read_id": c.ReadID, "shop": c.ShopURL}}); err != nil {
 			return fmt.Errorf("seller-ui: %w", err)
 		}
 		router.GET(c.Prefix+path, func(g *gin.Context) { g.Data(http.StatusOK, "text/html; charset=utf-8", page.Bytes()) })

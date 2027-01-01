@@ -26,8 +26,9 @@ sellerapi.Config{UI: sellerui.New(sellerui.Config{Prefix: "/sell", Title: "Sok M
 | `KHQR` | `string` | none; `"/api/shop/khqr"`: your route with `khqrapi.Read`, `POST` a picture gives `{"account", "name"}` |
 | `NeedKHQR` | `bool` | `false`; `true`: a shop is not saved without KHQR or ABA account, refuse it on your server too |
 | `ShopURL` | `string` | none; `"/s/"`: link to the public page of the shop |
-| `VerifyURL` | `string` | none; `"/profile#check"`: where the owner sends an ID document |
-| `IDCheck` | `string` | none; `"/api/members/check"` of `member-api`: the form opens after the owner sent an ID document on `VerifyURL` |
+| `VerifyURL` | `string` | none; `"/profile#check"`: link "Verify my ID" |
+| `IDCheck` | `string` | none; `"/api/members/check"` of `member-api`: the first step: the owner sends an ID document here, then the form of the shop opens |
+| `ReadID` | `string` | none; `"/api/shop/id"`, your route with `idcard-api`: name and birthday of the card are filled in |
 | `Provinces` | `[]string` | none = a text field; `sellerui.Cambodia` |
 | `Theme` | `string` | `"auto"`, `"light"`, `"dark"` |
 | `Scale` | `float64` | `1` |
