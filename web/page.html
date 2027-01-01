@@ -17,7 +17,7 @@
 {{if .Admin}}
 <div part="title" class="toolbar"><h1 data-t>Shops</h1><form id="find" class="row"><select id="status"><option value="" data-t>All</option><option value="waiting" data-t>Waiting</option><option value="open" data-t>Open</option><option value="blocked" data-t>Blocked</option></select><input id="q" type="search" placeholder="Name or phone" aria-label="Name or phone"><button class="main" data-t>Search</button></form></div>
 <div part="fees" class="cards"><div class="card"><div class="k" data-t>Your fees this month</div><div class="v" id="income"></div></div><div class="card"><div class="k" data-t>Normal fee</div><div class="v" id="fee"></div></div></div>
-<section part="shop-list" class="panel"><div class="pb"><table><thead><tr><th data-t>Shop</th><th data-t>Phone</th><th data-t>Status</th><th class="num" data-t>Fee</th><th class="num" data-t>Balance</th><th class="num" data-t>Cancelled</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" class="empty" hidden data-t>Nothing here.</p></section>
+<section part="shop-list" class="panel"><div class="pb"><table><thead><tr><th data-t>Shop</th><th data-t>Phone</th><th data-t>Status</th><th data-t>Shown to buyers</th><th class="num" data-t>Fee</th><th class="num" data-t>Balance</th><th class="num" data-t>Cancelled</th><th></th></tr></thead><tbody id="rows"></tbody></table></div><p id="empty" class="empty" hidden data-t>Nothing here.</p></section>
 <p part="more"><button type="button" id="more" hidden data-t>Next page</button></p>
 <dialog id="one"><h2 class="ph"><span id="o_name"></span><button type="button" id="close" data-t>Close</button></h2><p class="error" role="alert"></p>
   <dl id="facts"></dl>
@@ -26,26 +26,29 @@
   <div class="pb"><table><tbody id="money"></tbody></table></div>
 </dialog>
 {{else}}
-<div part="shop-title" class="toolbar"><h1 id="title"></h1><span id="badge" class="badge"></span></div>
+<div part="shop-title" class="toolbar"><div class="named"><h1 id="title"></h1><span id="seal" class="ok-badge gold" role="img" aria-label="Verified" title="Verified" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><path d="M12 .6c2.7 2 3.9 4.5 3.9 7.4H8.1c0-2.9 1.2-5.4 3.9-7.4z"/><path d="M12 .6c2.7 2 3.9 4.5 3.9 7.4H8.1c0-2.9 1.2-5.4 3.9-7.4z" transform="rotate(45 12 12)"/><path d="M12 .6c2.7 2 3.9 4.5 3.9 7.4H8.1c0-2.9 1.2-5.4 3.9-7.4z" transform="rotate(90 12 12)"/><path d="M12 .6c2.7 2 3.9 4.5 3.9 7.4H8.1c0-2.9 1.2-5.4 3.9-7.4z" transform="rotate(135 12 12)"/><path d="M12 .6c2.7 2 3.9 4.5 3.9 7.4H8.1c0-2.9 1.2-5.4 3.9-7.4z" transform="rotate(180 12 12)"/><path d="M12 .6c2.7 2 3.9 4.5 3.9 7.4H8.1c0-2.9 1.2-5.4 3.9-7.4z" transform="rotate(225 12 12)"/><path d="M12 .6c2.7 2 3.9 4.5 3.9 7.4H8.1c0-2.9 1.2-5.4 3.9-7.4z" transform="rotate(270 12 12)"/><path d="M12 .6c2.7 2 3.9 4.5 3.9 7.4H8.1c0-2.9 1.2-5.4 3.9-7.4z" transform="rotate(315 12 12)"/><circle cx="12" cy="12" r="8.2"/></g><circle cx="12" cy="12" r="7.1" fill="none" stroke="var(--in)" stroke-opacity=".45" stroke-width=".7"/><path d="M8.3 12.3l2.6 2.6 4.9-5.3" fill="none" stroke="var(--in)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div><span id="badge" class="badge"></span></div>
 <div part="message" id="tell" class="warnbox" hidden></div>
-{{if .Config.IDCheck}}<section part="id-card" id="need" class="panel" hidden><h2 class="ph" data-t>First show who you are</h2><div class="pad form"><p data-t>Send your ID card one time: front, back and a photo of you. Then you can open your shop.</p><p id="why" class="error"></p><p class="hint" data-t>Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.</p><p><a id="send" class="button primary" data-t>Send my ID card</a></p></div></section>{{end}}
+<section part="setup" id="setup" class="panel" hidden><h2 class="ph" data-t>Shop setup</h2><ol id="steps" class="todo"></ol></section>
+{{if .Config.IDCheck}}<section part="id-card" id="need" class="panel" hidden><h2 class="ph" data-t>ID card</h2><div class="pad form"><p data-t>Send your ID card one time: front, back and a photo of you. Then you can open your shop.</p><p id="why" class="error"></p><p class="hint" id="safe"></p><p><a id="send" class="button primary" data-t>Send my ID card</a></p></div></section>{{end}}
 <div part="shop" class="halves" id="halves">
   <section class="panel"><h2 class="ph" data-t>Your shop</h2>
     <form id="shop" class="pad form">
-      {{if .Config.Files}}<div class="looks"><label class="up wide"><span data-t>Cover photo</span><span class="shot" id="cover_shot"></span><input id="cover" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="up"><span data-t>Logo</span><span class="shot" id="image_shot"></span><input id="image" type="file" accept="image/jpeg,image/png,image/webp"></label></div>{{end}}
       <div class="two"><label><span data-t>Name of the shop</span><input id="name" required maxlength="100"></label><label><span data-t>Phone</span><input id="phone" type="tel" required maxlength="30" autocomplete="tel"></label></div>
-      <label><span data-t>About the shop</span><textarea id="about" rows="3" maxlength="2000"></textarea></label>
       <div class="two"><label><span data-t>Province</span>{{if .Config.Provinces}}<select id="province" required><option value=""></option>{{range .Config.Provinces}}<option value="{{.}}" data-t>{{.}}</option>{{end}}</select>{{else}}<input id="province" required maxlength="100">{{end}}</label><label><span data-t>House, street, or a place near it</span><input id="address" maxlength="300" required autocomplete="street-address" placeholder="House 12, Street 271, near the market"></label></div>
       <p class="hint" data-t>Your public page shows only the province. A buyer can see the full address on the invoice.</p>
       <b data-t>Buyers pay to you</b>
       {{if .Config.KHQR}}<label><span data-t>Picture of your KHQR</span><input id="khqr" type="file" accept="image/*"></label><p class="hint" data-t>Open your KHQR in your bank app, save the picture and choose it here. We read the account from it and do not keep the picture.</p><p id="pays" role="status"></p>
       <details><summary data-t>Or write the Bakong account yourself</summary>{{end}}
       <div class="two"><label><span data-t>Bakong account, or the text of your KHQR</span><input id="account" maxlength="600" placeholder="ann_shop@aclb" autocomplete="off"></label><label><span data-t>Name of the account, English letters</span><input id="pay_name" maxlength="25" autocomplete="off"></label></div>{{if .Config.KHQR}}</details>{{end}}
-      {{if .Payout}}<label><span data-t>ABA account, digits only</span><input id="payout" maxlength="30" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label><p class="hint" data-t>With an ABA account the bank pays you at once and takes our fee from the payment, not from your balance.</p>{{end}}
-      <label class="check"><input type="checkbox" id="cash"> <b data-t>Buyers can also pay when it arrives</b></label>
       <b data-t>Delivery</b>
       <div class="two"><label><span data-t>Price inside your province</span><input id="near_cents" data-money type="number" min="0" step="any" required value="0"></label><label><span data-t>Price to other provinces</span><input id="far_cents" data-money type="number" min="0" step="any" required value="0"></label></div>
+      <fieldset part="optional" class="optional form"><legend data-t>Optional</legend>
+      {{if .Config.Files}}<div class="looks"><label class="up wide"><span data-t>Cover photo</span><span class="shot" id="cover_shot"></span><input id="cover" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="up"><span data-t>Logo</span><span class="shot" id="image_shot"></span><input id="image" type="file" accept="image/jpeg,image/png,image/webp"></label></div>{{end}}
+      <label><span data-t>About the shop</span><textarea id="about" rows="3" maxlength="2000"></textarea></label>
+      <label class="check"><input type="checkbox" id="cash"> <b data-t>Buyers can also pay when it arrives</b></label>
       <label><span data-t>Free delivery from this price, 0 = never</span><input id="free_cents" data-money type="number" min="0" step="any" required value="0"></label>
+      {{if .Payout}}<label><span data-t>ABA account, digits only</span><input id="payout" maxlength="30" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label><p class="hint" data-t>With an ABA account the bank pays you at once and takes our fee from the payment, not from your balance.</p>{{end}}
+      </fieldset>
       <p><button class="main primary" id="save"></button></p>
     </form>
   </section>

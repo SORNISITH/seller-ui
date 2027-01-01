@@ -60,10 +60,28 @@ async function seller() {
     choose(home.province)
     $("address").value = [home.line, home.village, home.commune, home.district].filter(Boolean).join(", ")
   }
+  // steps: what a shop needs before it sells, gone when it is open.
+  let check = null
+  const steps = (shop) => {
+    $("seal").hidden = !shop || check?.status != "passed"
+    $("seal").title = $("seal").ariaLabel = t("Verified")
+    const id = check?.status, list = [
+      ...(S.id_check ? [["ID card", id == "passed" ? "Verified" : id == "waiting" ? "We look at it" : "Send it first", id == "passed"]] : []),
+      ["Name, phone and address", shop ? "Saved" : "Not yet", !!shop],
+      ...(S.need_khqr ? [["KHQR", shop?.account || shop?.payout ? "Saved" : "Not yet", !!(shop?.account || shop?.payout)]] : []),
+      ["We open your shop", shop?.status == "open" ? "Open" : "After the other steps", shop?.status == "open"]]
+    $("setup").hidden = shop?.status == "blocked" || list.every(([, , ok]) => ok)
+    $("steps").replaceChildren(...list.map(([name, state, ok], i) => {
+      const li = make("li", null, ok ? "done" : "")
+      li.append(make("i", ok ? "✓" : i + 1), make("b", t(name)), make("small", t(state)))
+      return li
+    }))
+  }
   const paint = async (shop) => {
+    steps(shop)
     payout = shop?.payout || ""
     for (const e of document.querySelectorAll("[data-own]")) e.hidden = !shop
-    $("title").textContent = shop ? shop.name : t("Open your shop")
+    $("title").textContent = shop ? shop.name : t("Set up your shop")
     $("save").textContent = t(shop ? "Save" : "Open my shop")
     $("cost").textContent = t("We take {fee} of the price of the goods from your balance when a buyer orders with cash or pays. A cancelled order gives it back.", { fee: percent(shop ? shop.fee : S.fee) })
     $("limit").textContent = S.credit ? t("Your products are hidden when the balance is at {limit}. Add money and they come back.", { limit: money(-S.credit) }) : t("Your products are hidden while the balance is empty. Add money and they come back.")
@@ -84,16 +102,19 @@ async function seller() {
     $("money").replaceChildren(...lines(list))
     $("empty").hidden = list.length > 0
   }
+  if (S.id_check) check = await api("GET", "", undefined, S.id_check)
   await paint(await api("GET", "/me").catch((e) => { if (e.status == 404) return null; throw e }))
   if (S.id_check) {
-    const { status, reason } = await api("GET", "", undefined, S.id_check), [page, place] = $("verify").getAttribute("href").split("#")
+    const { status, reason, keep } = check, [page, place] = $("verify").getAttribute("href").split("#")
     const ok = status == "waiting" || status == "passed"
     $("send").href = page + "?back=" + encodeURIComponent(location.pathname) + (place ? "#" + place : "")
+    $("safe").textContent = t(keep ? "Only our staff sees the pictures. We keep them encrypted until you delete your account." : "Only our staff sees the pictures. They are encrypted, and deleted after we have looked at them.")
     $("why").textContent = reason; $("need").hidden = ok
     if (!ok) $("shop").parentNode.hidden = true
   }
   $("main").hidden = false
   press($("shop"), async () => {
+    if (S.need_khqr && !$("account").value.trim() && !$("payout")?.value.trim()) throw new Error("Choose the picture of your KHQR first, buyers pay to it.")
     const body = { payout, ...pictures, no_cash: !$("cash").checked }
     for (const id of texts) body[id] = $(id).value
     for (const id of prices) body[id] = cents(id)
@@ -160,13 +181,23 @@ async function admin() {
       const tr = make("tr"), name = make("td"), state = make("td"), act = make("td")
       const look = make("button", s.name, "link"); look.type = "button"
       press(look, () => show(s))
-      name.append(look, make("small", s.province), ...(s.verified ? [make("small", "✓ " + t("ID checked"), "pos")] : []))
+      const shown = make("td"), on = make("input", null, "switch")
+      if (s.status != "waiting") {
+        Object.assign(on, { type: "checkbox", checked: s.status == "open", ariaLabel: t("Shown to buyers") + ": " + s.name })
+        // Off: the page, the products and the auctions of the shop are gone for buyers.
+        on.onchange = async () => {
+          on.disabled = true; say("")
+          try { await api("PUT", "/admin/" + encodeURIComponent(s.id), { status: on.checked ? "open" : "blocked", reason: s.reason, fee: s.fee }); await load() } catch (error) { on.checked = !on.checked; on.disabled = false; say(error.message) }
+        }
+        shown.append(on)
+      }
+      name.append(look, make("small", s.province), ...(s.own ? [make("small", t("Market maker"))] : []), ...(s.verified ? [make("small", "✓ " + t("ID checked"), "pos")] : []))
       state.append(make("span", t(states[s.status][0]), "badge " + states[s.status][1]))
       if (s.status == "open" && !s.sells) state.append(make("small", t("hidden, no balance")))
       const lost = make("td", s.orders ? t("{n} of {all}", { n: `${s.cancelled} (${Math.round(s.cancelled * 100 / s.orders)}\u00a0%)`, all: s.orders }) : "", "num")
       if (s.got) lost.append(make("small", t("Buyers got it anyway: {n}", { n: s.got }), "neg"))
       if (s.status == "waiting") { const yes = make("button", t("Open the shop"), "go"); yes.type = "button"; press(yes, async () => { await api("PUT", "/admin/" + encodeURIComponent(s.id), { status: "open", fee: s.fee }); await load() }); act.append(yes) }
-      tr.append(name, make("td", s.phone), state, make("td", percent(s.fee < 0 ? S.fee : s.fee), "num"), make("td", money(s.balance), "num " + (s.balance < 0 ? "neg" : "")), lost, act)
+      tr.append(name, make("td", s.phone), state, shown, make("td", percent(s.fee < 0 ? S.fee : s.fee), "num"), make("td", money(s.balance), "num " + (s.balance < 0 ? "neg" : "")), lost, act)
       return tr
     }))
   }
