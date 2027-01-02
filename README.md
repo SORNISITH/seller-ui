@@ -20,6 +20,7 @@ sellerapi.Config{UI: sellerui.New(sellerui.Config{Prefix: "/sell", Title: "Sok M
 | `Title` `HomeURL` | `string` | `"Shops"`, `"/"` |
 | `ProductsURL` `OrdersURL` | `string` | none; links for a seller |
 | `Products` `ProductURL` | `string` | none; `"/api/shop/mine"`, `"/shop#/admin/p/"`: the page starts with the shop as buyers see it, products come before the application; needs `sellerapi.Config{Drafts: true}` |
+| `StockAPI` | `string` | none; `"/api/shop/admin"` of `product-api`: button "Add stock" on products that are sold out |
 | `ChecksURL` | `string` | none; `"/profile/checks"`: ID documents of a shop, for the owner |
 | `Notify` | `string` | none; `"/api/notify"`: new orders on Telegram with `notify-api` |
 | `Header` | `template.HTML` | none; `storefrontui.Header(config)`: your own bar with logo and links |
@@ -60,6 +61,20 @@ sellerui.Config{
 | `GET` | `/sell` | page of the seller |
 | `GET` | `/sell/admin` | page of the owner, needs `sellerapi.Config{Admin}` |
 | `GET` | `/sell/web/sell.js` | script |
+
+## Tabs
+
+`GET {Products}?counts=1` returns `{"all": 12, "orders": 3}`: one tab for each key. Without this answer the page has no tabs.
+
+| Key | Tab |
+|---|---|
+| `all` `new` `sold-out` `hidden` `refused` | products, numbers from `productapi.Parts` |
+| `orders` `sold` `auctions` | orders, sold products, auctions |
+
+`GET {Products}?tab=orders&cursor=` returns `{"items": [], "next": ""}`. Fields of an item:
+
+- product: `id` `name` `images` `price_cents` `stock` `hidden` `check` `reason` `sold`
+- order or auction: `id` `name` `images` `price_cents` `url` `badge` `kind` (`ok`, `warn`, `bad`) `created`
 
 ## Theme
 

@@ -31,10 +31,15 @@ func TestPages(t *testing.T) {
 	if r.ServeHTTP(w, httptest.NewRequest("GET", "/x/sell/admin", nil)); w.Code != 404 {
 		t.Error("a page for the owner without its routes")
 	}
-	r, _ = mount(Config{Products: "/api/shop/mine", ProductURL: "/shop#/admin/p/"}, false)
+	r, _ = mount(Config{Products: "/api/shop/mine", ProductURL: "/shop#/admin/p/", StockAPI: "/api/shop/admin", Files: "/api/files"}, false)
 	w = httptest.NewRecorder()
 	if r.ServeHTTP(w, httptest.NewRequest("GET", "/x/sell", nil)); !strings.Contains(w.Body.String(), `id="goods"`) {
 		t.Error("no view of the own shop")
+	}
+	for _, part := range []string{`id="tabs"`, `id="stock"`, `data-photo="cover"`, `data-photo="image"`} {
+		if !strings.Contains(w.Body.String(), part) {
+			t.Error("the own shop has no ", part)
+		}
 	}
 	for _, wrong := range []Config{{Products: "/x"}, {Theme: "pink"}, {Scale: 9}, {Lang: "xx"}} {
 		if _, err := mount(wrong, true); err == nil {

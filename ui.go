@@ -50,7 +50,8 @@ type Config struct {
 	HomeURL     string            // "/" (default), link of the title
 	ProductsURL string            // "/shop#/admin/products", where a seller adds products
 	OrdersURL   string            // "/shop#/admin"
-	Products    string            // "/api/shop/mine", your route: GET ?cursor= gives {"items": [], "next": ""} with the own products; then the page starts with the shop as buyers see it; needs sellerapi.Config{Drafts: true}
+	Products    string            // "/api/shop/mine", your route: GET ?cursor= gives {"items": [], "next": ""} with the own products, ?counts=1 gives {"all": 12, "orders": 3}: a tab for each key of README "Tabs", then ?tab= is the key; then the page starts with the shop as buyers see it; needs sellerapi.Config{Drafts: true}
+	StockAPI    string            // "/api/shop/admin", product-api: a seller adds stock on this page; "" -> no button
 	ProductURL  string            // "/shop#/admin/p/", the ID of a product or "new" is added; required with Products
 	ChecksURL   string            // "/profile/checks", ID documents of a shop, for the owner
 	Notify      string            // "/api/notify", notify-api: new orders on Telegram
@@ -112,7 +113,7 @@ func (m *Module) Mount(router gin.IRouter, api, login, currency string, fee, cre
 		}
 		var page bytes.Buffer
 		if err := pageTemplate.Execute(&page, map[string]any{"Config": c, "CSS": template.CSS(fmt.Sprintf(":root{--scale:%g}", c.Scale) + sheet + c.CSS), "Base": base, "Admin": boss, "TopUp": topUp, "Payout": payout,
-			"Settings": map[string]any{"admin": boss, "api": api, "login": login, "currency": currency, "fee": fee, "credit": credit, "lang": c.Lang, "texts": texts, "notify": c.Notify, "files": c.Files, "me": c.Me, "addresses": c.Addresses, "khqr": c.KHQR, "need_khqr": c.NeedKHQR, "id_check": c.IDCheck, "read_id": c.ReadID, "shop": c.ShopURL, "products": c.Products, "product": c.ProductURL, "checks": c.ChecksURL}}); err != nil {
+			"Settings": map[string]any{"admin": boss, "api": api, "login": login, "currency": currency, "fee": fee, "credit": credit, "lang": c.Lang, "texts": texts, "notify": c.Notify, "files": c.Files, "me": c.Me, "addresses": c.Addresses, "khqr": c.KHQR, "need_khqr": c.NeedKHQR, "id_check": c.IDCheck, "read_id": c.ReadID, "shop": c.ShopURL, "products": c.Products, "product": c.ProductURL, "stock": c.StockAPI, "checks": c.ChecksURL}}); err != nil {
 			return fmt.Errorf("seller-ui: %w", err)
 		}
 		router.GET(c.Prefix+path, func(g *gin.Context) { g.Data(http.StatusOK, "text/html; charset=utf-8", page.Bytes()) })

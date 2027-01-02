@@ -105,24 +105,96 @@ function papersForm(check, sent) {
 const look = (url, wide) => url ? `url("${S.files && url.startsWith(S.files + "/") ? url + "?w=" + wide : url}")` : ""
 
 // front: the shop as buyers see it, with what the owner can do.
-function front() {
+function front(changed) {
   let shop, cursor = ""
   const rename = (s, me) => s ? s.name : me?.display_name || t("My shop")
   const add = async () => { await api("POST", "/me/start", { name: rename(shop, mine) }); location.href = S.product + "new" }
+  // tile: a product, or an order or auction with its own url, note, badge and kind.
   const tile = (p) => {
-    const a = make("a", null, "good"), pic = make("span", null, "pic"), badges = []
-    a.href = S.product + encodeURIComponent(p.id)
+    const box = make("div", null, "good"), a = make("a", null, "in"), pic = make("span", null, "pic"), badges = []
+    a.href = p.url || S.product + encodeURIComponent(p.id)
     pic.style.backgroundImage = look((p.images || [])[0], 400)
-    if (p.check == "rejected" || p.check == "banned") badges.push(["Please change it", "bad"])
+    if (p.badge) badges.push([p.badge, p.kind])
+    else if (p.check == "rejected" || p.check == "banned") badges.push([p.check == "banned" ? "Banned" : "Please change it", "bad"])
     else if (p.hidden) badges.push(["Hidden", "warn"])
     else if (!p.stock) badges.push(["Sold out", "warn"])
-    a.append(pic, make("span", p.name, "name"), make("b", p.price_cents ? money(p.price_cents) : t("No price yet")), ...badges.map(([text, kind]) => make("span", t(text), "badge " + kind)))
-    return a
+    a.append(pic, make("span", p.name, "name"), make("b", p.price_cents ? money(p.price_cents) : t("No price yet")))
+    if (p.sold) a.append(make("span", t("{n} sold", { n: p.sold }), "muted"))
+    if (p.created) a.append(make("span", new Date(p.created).toLocaleDateString(S.lang, { dateStyle: "medium" }), "muted"))
+    if (p.reason) a.append(make("span", p.reason, "muted"))
+    a.append(...badges.map(([text, kind]) => make("span", t(text), "badge " + kind)))
+    box.append(a)
+    if (S.stock && !p.url && !p.stock && p.check != "banned") { const more = make("button", t("Add stock"), "again"); more.type = "button"; press(more, () => restock(p)); box.append(more) }
+    return box
+  }
+  // restock: every version of the product with a field for new pieces.
+  let adding
+  const restock = async (p) => {
+    const { variants } = await api("GET", "/products/" + encodeURIComponent(p.id), undefined, S.stock)
+    adding = p
+    $("s_name").textContent = p.name
+    $("s_rows").replaceChildren(...variants.map((v) => {
+      const row = make("label"), field = make("input")
+      Object.assign(field, { type: "number", min: 0, max: 1000000, step: 1, name: v.id, value: variants.length == 1 ? 10 : "" })
+      row.append(make("span", [v.name || v.sku, t("{n} left", { n: v.stock })].filter(Boolean).join(": ")), field)
+      return row
+    }))
+    say(""); $("stock").showModal()
+  }
+  press($("s_close"), () => $("stock").close())
+  press($("s_form"), async () => {
+    const fields = [...$("s_rows").querySelectorAll("input")].filter((f) => f.value > 0)
+    if (!fields.length) throw new Error("Write how many pieces are new.")
+    for (const f of fields) { await api("POST", "/variants/" + encodeURIComponent(f.name) + "/stock", { add: Number(f.value) }, S.stock); f.value = "" }
+    $("stock").close(); done("Saved")
+    await open()
+  })
+  // tabs: one for each number of the server.
+  const names = { all: "All", new: "New", orders: "Orders", sold: "Sold", "sold-out": "Out of stock", hidden: "Hidden", refused: "Please change it", auctions: "Auctions" }
+  let tab = new URLSearchParams(location.search).get("tab") || "all", turn = 0
+  const bar = (counts) => {
+    const keys = Object.keys(names).filter((key) => counts[key] != null && (key != "refused" || counts[key]))
+    if (!keys.includes(tab)) tab = "all"
+    $("tabs").hidden = !keys.length; $("goods_title").hidden = !!keys.length
+    $("tabs").replaceChildren(...keys.map((key) => {
+      const b = make("button", t(names[key])); b.type = "button"
+      b.ariaCurrent = key == tab ? "true" : "false"
+      if (counts[key]) b.append(" ", make("i", counts[key], ["orders", "sold-out", "refused"].includes(key) ? "hot" : ""))
+      press(b, async () => { tab = key; const url = new URL(location); key == "all" ? url.searchParams.delete("tab") : url.searchParams.set("tab", key); history.replaceState(null, "", url); await open() })
+      return b
+    }))
   }
   const load = async () => {
-    const page = shop ? await api("GET", "?" + new URLSearchParams({ cursor }), undefined, S.products) : { items: [], next: "" }
+    const now = ++turn, page = shop ? await api("GET", "?" + new URLSearchParams({ tab, cursor }), undefined, S.products) : { items: [], next: "" }
+    if (now != turn) return
     $("goods").append(...page.items.map(tile))
     cursor = page.next; $("next").hidden = !cursor
+    $("nothing").hidden = tab == "all" || $("goods").children.length > 0
+  }
+  // open: the numbers and the first page of the tab.
+  const open = async () => {
+    if (shop) bar(await api("GET", "?counts=1", undefined, S.products))
+    const plus = make("button", null, "good add"); plus.type = "button"
+    plus.append(make("i", "+"), make("span", t("Add a product"))); press(plus, add)
+    $("goods").replaceChildren(...["all", "new"].includes(tab) ? [plus] : []); cursor = ""
+    await load()
+  }
+  // The logo and the cover change on the page.
+  for (const field of document.querySelectorAll("[data-photo]")) field.addEventListener("change", async () => {
+    const file = field.files[0], body = new FormData(), key = field.dataset.photo
+    if (!file) return
+    body.append("file", file); field.value = ""; field.disabled = true; say("")
+    try {
+      const { url } = await api("POST", "?public=1", body, S.files), now = await api("PUT", "/me/pictures", { [key]: url })
+      shop = now; faces(); changed(key, url); done("Saved")
+    } catch (error) { say(error.message) }
+    field.disabled = false
+  })
+  const faces = () => {
+    $("f_cover").style.backgroundImage = look(shop?.cover, 1600)
+    $("f_face").style.backgroundImage = look(shop?.image, 200)
+    $("f_letter").textContent = shop?.image ? "" : [...rename(shop, mine)][0].toUpperCase()
+    for (const key of ["cover", "image"]) if ($("pen_" + key)) $("pen_" + key).hidden = !shop
   }
   let mine = null
   press($("new"), add)
@@ -131,9 +203,7 @@ function front() {
     shop = now; mine = me
     const state = shop?.status || "draft", note = $("public")
     $("f_name").textContent = rename(shop, me)
-    $("f_cover").style.backgroundImage = look(shop?.cover, 1600)
-    $("f_face").style.backgroundImage = look(shop?.image, 200)
-    $("f_face").textContent = shop?.image ? "" : [...rename(shop, me)][0].toUpperCase()
+    faces()
     $("f_state").textContent = t(states[state][0]); $("f_state").className = "badge " + states[state][1]
     $("f_place").textContent = shop?.province ? t(shop.province) : ""
     $("f_about").textContent = shop?.about || ""; $("f_about").hidden = !shop?.about
@@ -149,16 +219,13 @@ function front() {
       $("p_left").textContent = missing.length && ["draft", "waiting"].includes(state) ? t("Missing: {list}", { list: missing.join(" · ") }) : ""
       $("p_go").hidden = !button; $("p_go").href = to; $("p_go").textContent = t(button)
     }
-    const plus = make("button", null, "good add"); plus.type = "button"
-    plus.append(make("i", "+"), make("span", t("Add a product"))); press(plus, add)
-    $("goods").replaceChildren(plus); cursor = ""
-    await load()
+    await open()
   }
 }
 
 async function seller() {
   const texts = ["name", "phone", "about", "province", "address", "account", "pay_name", "payout"].filter($), prices = ["near_cents", "far_cents", "free_cents"]
-  const show = S.products ? front() : null
+  const show = S.products ? front((id, url) => { pictures[id] = url; shot(id) }) : null
   let me = null, missing = [], payout = "", pictures = { image: "", cover: "" }
   const shot = (id) => { if (S.files) $(id + "_shot").style.backgroundImage = look(pictures[id], 800) }
   const pays = () => { if (S.khqr) $("pays").textContent = $("account").value ? "✓ " + t("Buyers pay to {name}", { name: $("pay_name").value || $("account").value }) : "" }
