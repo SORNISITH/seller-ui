@@ -2,6 +2,7 @@ const S = JSON.parse(document.getElementById("settings").textContent)
 const $ = (id) => document.getElementById(id)
 const t = (text, vars = {}) => Object.entries(vars).reduce((out, [k, v]) => out.replaceAll(`{${k}}`, v), S.texts[text] || text)
 for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.textContent)
+for (const e of document.querySelectorAll("[data-i]")) e.title = e.textContent // some show only the icon
 for (const e of document.querySelectorAll("[placeholder],[aria-label]")) for (const a of ["placeholder", "aria-label"]) if (e.hasAttribute(a)) e.setAttribute(a, t(e.getAttribute(a)))
 const make = (tag, text, name) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (name) e.className = name; return e }
 const say = (message) => { (document.querySelector("dialog[open] .error") || $("error")).textContent = message ? t(message) : "" }
@@ -15,7 +16,8 @@ async function api(method, path, body, from = S.api) {
   const form = body instanceof FormData
   try { r = await fetch(from + path, { method, headers: { ...(!form && { "Content-Type": "application/json" }), Accept: "application/json" }, body: form ? body : body && JSON.stringify(body) }) } catch { throw new Error("No connection, try again.") }
   const data = r.status == 204 ? null : await r.json().catch(() => ({}))
-  if (r.status == 401) { location.href = S.login; throw new Error("Please sign in.") }
+  if (r.status == 401) { navigator.userActivation?.isActive ? location.href = S.login : location.replace(S.login); // without a click: "back" must not come here again
+    throw new Error("Please sign in.") }
   if (!r.ok) throw Object.assign(new Error(data.error || "Something went wrong, try again."), { status: r.status })
   if (method != "GET") document.dispatchEvent(new Event("nz-saved")) // for the bell of notify-api
   return data
