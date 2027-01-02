@@ -31,7 +31,12 @@ func TestPages(t *testing.T) {
 	if r.ServeHTTP(w, httptest.NewRequest("GET", "/x/sell/admin", nil)); w.Code != 404 {
 		t.Error("a page for the owner without its routes")
 	}
-	for _, wrong := range []Config{{Theme: "pink"}, {Scale: 9}, {Lang: "xx"}} {
+	r, _ = mount(Config{Products: "/api/shop/mine", ProductURL: "/shop#/admin/p/"}, false)
+	w = httptest.NewRecorder()
+	if r.ServeHTTP(w, httptest.NewRequest("GET", "/x/sell", nil)); !strings.Contains(w.Body.String(), `id="goods"`) {
+		t.Error("no view of the own shop")
+	}
+	for _, wrong := range []Config{{Products: "/x"}, {Theme: "pink"}, {Scale: 9}, {Lang: "xx"}} {
 		if _, err := mount(wrong, true); err == nil {
 			t.Error("accepted: ", wrong)
 		}

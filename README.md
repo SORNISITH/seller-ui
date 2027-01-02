@@ -19,6 +19,8 @@ sellerapi.Config{UI: sellerui.New(sellerui.Config{Prefix: "/sell", Title: "Sok M
 | `Prefix` | `string` | `"/sell"` |
 | `Title` `HomeURL` | `string` | `"Shops"`, `"/"` |
 | `ProductsURL` `OrdersURL` | `string` | none; links for a seller |
+| `Products` `ProductURL` | `string` | none; `"/api/shop/mine"`, `"/shop#/admin/p/"`: the page starts with the shop as buyers see it, products come before the application; needs `sellerapi.Config{Drafts: true}` |
+| `ChecksURL` | `string` | none; `"/profile/checks"`: ID documents of a shop, for the owner |
 | `Notify` | `string` | none; `"/api/notify"`: new orders on Telegram with `notify-api` |
 | `Header` | `template.HTML` | none; `storefrontui.Header(config)`: your own bar with logo and links |
 | `Files` | `string` | none; `"/api/files"`: logo and cover of the shop |

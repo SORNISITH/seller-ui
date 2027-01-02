@@ -41,7 +41,7 @@ const lines = (list) => list.map((e) => {
   tr.append(make("td", new Date(e.created_at).toLocaleDateString(S.lang, { dateStyle: "medium" })), what, make("td", money(e.cents), "num " + (e.cents < 0 ? "neg" : "pos")))
   return tr
 })
-const states = { waiting: ["Waiting", "warn"], open: ["Open", "ok"], blocked: ["Blocked", "bad"] }
+const states = { draft: ["Not public yet", "warn"], waiting: ["Waiting", "warn"], open: ["Open", "ok"], blocked: ["Blocked", "bad"] }
 
 // small: a JPEG of a picture, a photo of a phone is too big to send.
 const small = async (file) => {
@@ -101,10 +101,66 @@ function papersForm(check, sent) {
   })
 }
 
+// link: the address of a small picture.
+const look = (url, wide) => url ? `url("${S.files && url.startsWith(S.files + "/") ? url + "?w=" + wide : url}")` : ""
+
+// front: the shop as buyers see it, with what the owner can do.
+function front() {
+  let shop, cursor = ""
+  const rename = (s, me) => s ? s.name : me?.display_name || t("My shop")
+  const add = async () => { await api("POST", "/me/start", { name: rename(shop, mine) }); location.href = S.product + "new" }
+  const tile = (p) => {
+    const a = make("a", null, "good"), pic = make("span", null, "pic"), badges = []
+    a.href = S.product + encodeURIComponent(p.id)
+    pic.style.backgroundImage = look((p.images || [])[0], 400)
+    if (p.check == "rejected" || p.check == "banned") badges.push(["Please change it", "bad"])
+    else if (p.hidden) badges.push(["Hidden", "warn"])
+    else if (!p.stock) badges.push(["Sold out", "warn"])
+    a.append(pic, make("span", p.name, "name"), make("b", p.price_cents ? money(p.price_cents) : t("No price yet")), ...badges.map(([text, kind]) => make("span", t(text), "badge " + kind)))
+    return a
+  }
+  const load = async () => {
+    const page = shop ? await api("GET", "?" + new URLSearchParams({ cursor }), undefined, S.products) : { items: [], next: "" }
+    $("goods").append(...page.items.map(tile))
+    cursor = page.next; $("next").hidden = !cursor
+  }
+  let mine = null
+  press($("new"), add)
+  press($("next"), load)
+  return async (now, me, missing, reason) => {
+    shop = now; mine = me
+    const state = shop?.status || "draft", note = $("public")
+    $("f_name").textContent = rename(shop, me)
+    $("f_cover").style.backgroundImage = look(shop?.cover, 1600)
+    $("f_face").style.backgroundImage = look(shop?.image, 200)
+    $("f_face").textContent = shop?.image ? "" : [...rename(shop, me)][0].toUpperCase()
+    $("f_state").textContent = t(states[state][0]); $("f_state").className = "badge " + states[state][1]
+    $("f_place").textContent = shop?.province ? t(shop.province) : ""
+    $("f_about").textContent = shop?.about || ""; $("f_about").hidden = !shop?.about
+    // title, text, button, where it goes
+    const [title, text, button, to] = state == "blocked" ? ["Your shop is blocked.", shop.reason || "Buyers cannot see your products.", "", ""]
+      : state == "waiting" && !missing.length ? ["We look at your shop now", "Buyers see your products as soon as we open it. You can add more products.", "Look at my details", "#settings"]
+      : state == "open" && !shop.sells ? ["Buyers cannot see your products", "Your balance is too low. Add money and they come back.", "Add money", "#money_box"]
+      : state == "open" ? [""] : ["Your shop is not public yet", "Add your products now. Buyers see them after you apply and we open your shop.", "Apply to open my shop", "#settings"]
+    note.hidden = !title; note.classList.toggle("bad", state == "blocked")
+    if (title) {
+      $("p_title").textContent = t(title)
+      $("p_text").textContent = [text && t(text), state != "blocked" && reason].filter(Boolean).join("\n")
+      $("p_left").textContent = missing.length && ["draft", "waiting"].includes(state) ? t("Missing: {list}", { list: missing.join(" · ") }) : ""
+      $("p_go").hidden = !button; $("p_go").href = to; $("p_go").textContent = t(button)
+    }
+    const plus = make("button", null, "good add"); plus.type = "button"
+    plus.append(make("i", "+"), make("span", t("Add a product"))); press(plus, add)
+    $("goods").replaceChildren(plus); cursor = ""
+    await load()
+  }
+}
+
 async function seller() {
   const texts = ["name", "phone", "about", "province", "address", "account", "pay_name", "payout"].filter($), prices = ["near_cents", "far_cents", "free_cents"]
-  let payout = "", pictures = { image: "", cover: "" }
-  const shot = (id) => { if (S.files) $(id + "_shot").style.backgroundImage = pictures[id] ? `url("${pictures[id].startsWith(S.files + "/") ? pictures[id] + "?w=800" : pictures[id]}")` : "" }
+  const show = S.products ? front() : null
+  let me = null, missing = [], payout = "", pictures = { image: "", cover: "" }
+  const shot = (id) => { if (S.files) $(id + "_shot").style.backgroundImage = look(pictures[id], 800) }
   const pays = () => { if (S.khqr) $("pays").textContent = $("account").value ? "✓ " + t("Buyers pay to {name}", { name: $("pay_name").value || $("account").value }) : "" }
   const choose = (value) => {
     if (value && $("province").options && ![...$("province").options].some((o) => o.value == value)) $("province").add(new Option(value, value))
@@ -112,7 +168,7 @@ async function seller() {
   }
   // start: a new shop begins with what we know about the person.
   const start = async (person = "") => {
-    const [me, [home] = []] = await Promise.all([S.me && api("GET", "", undefined, S.me).catch(() => null), S.addresses ? api("GET", "", undefined, S.addresses).catch(() => []) : []])
+    const [home] = await (S.addresses ? api("GET", "", undefined, S.addresses).catch(() => []) : [])
     const name = person || (me ? [me.first_name, me.last_name].filter(Boolean).join(" ") : "")
     $("phone").value = me?.phone || home?.phone || ""
     if (/^[ -~]{1,25}$/.test(name)) $("pay_name").value = name.toUpperCase()
@@ -124,7 +180,7 @@ async function seller() {
   let check = null
   const steps = (shop) => {
     $("seal").hidden = !shop || check?.status != "passed"
-    $("seal").title = $("seal").ariaLabel = t("Verified")
+    $("seal").title = $("seal").ariaLabel = t("This shop is verified")
     const sent = !S.id_check || ["waiting", "passed"].includes(check?.status), paid = shop?.account || shop?.payout
     // name, done, text when it is not "Missing", where to do it
     const list = [
@@ -132,7 +188,8 @@ async function seller() {
       ...(S.need_khqr ? [["KHQR", !!paid, "", sent && "#at_khqr"]] : []),
       ["Contact info", !!(shop?.name && shop.phone && shop.province && shop.address), "", sent && "#at_contact"]]
     for (const e of document.querySelectorAll(".stage")) { const n = list.findIndex(([name]) => name == { at_id: "ID card", at_khqr: "KHQR", at_contact: "Contact info" }[e.id]); e.querySelector("i").textContent = n + 1 || ""; e.querySelector("i").hidden = n < 0 }
-    const missing = list.filter(([, ok, state]) => !ok && !state).map(([name]) => t(name)), open = shop?.status == "open"
+    missing = list.filter(([, ok, state]) => !ok && !state).map(([name]) => t(name))
+    const open = shop?.status == "open"
     list.push(["We open your shop", open, shop?.status == "blocked" ? "Blocked" : missing.length ? "After the other steps" : "We look at it"])
     const ready = list.filter(([, ok]) => ok).length
     $("setup").open = ready < list.length
@@ -149,20 +206,22 @@ async function seller() {
   }
   const paint = async (shop, person) => {
     steps(shop)
+    const fresh = !shop || shop.status == "draft"
     payout = shop?.payout || ""
     for (const e of document.querySelectorAll("[data-own]")) e.hidden = !shop
-    $("title").textContent = shop ? shop.name : t("Set up your shop")
-    $("save").textContent = t(shop ? "Save" : "Open my shop")
+    $("title").textContent = fresh ? t("Set up your shop") : shop.name
+    $("save").textContent = t(!fresh ? "Save" : show ? "Apply to open my shop" : "Open my shop")
     $("cost").textContent = t("We take {fee} of the price of the goods from your balance when a buyer orders with cash or pays. A cancelled order gives it back.", { fee: percent(shop ? shop.fee : S.fee) })
     $("limit").textContent = S.credit ? t("Your products are hidden when the balance is at {limit}. Add money and they come back.", { limit: money(-S.credit) }) : t("Your products are hidden while the balance is empty. Add money and they come back.")
     $("badge").hidden = !shop
     $("cash").checked = !shop?.no_cash
-    if (!shop) return start(person)
+    await show?.(shop, me, missing, check?.reason)
+    if (S.shop && shop) { $("page").href = S.shop + encodeURIComponent(shop.slug); $("page").hidden = shop.status != "open" }
+    if (fresh) { if (shop && ![t("My shop"), "My shop"].includes(shop.name)) $("name").value = shop.name; return start(person) }
     for (const id of texts) $(id).value = shop[id]
     choose(shop.province); pays()
     for (const id of prices) $(id).value = shop[id] / whole
     for (const id in pictures) { pictures[id] = shop[id]; shot(id) }
-    if (S.shop) $("page").href = S.shop + encodeURIComponent(shop.slug)
     const [text, look] = states[shop.status]
     $("badge").textContent = t(text); $("badge").className = "badge " + look
     $("balance").textContent = money(shop.balance)
@@ -180,6 +239,7 @@ async function seller() {
   }
   if (S.id_check) check = await api("GET", "", undefined, S.id_check)
   const mine = () => api("GET", "/me").catch((e) => { if (e.status == 404) return null; throw e })
+  me = S.me ? await api("GET", "", undefined, S.me).catch(() => null) : null
   gate()
   await paint(await mine())
   if (S.id_check) {
@@ -192,14 +252,26 @@ async function seller() {
       next.focus({ preventScroll: true }); $("setup").scrollIntoView()
     })
   }
+  // view: the shop first, its settings at #settings.
+  const view = () => {
+    const at = location.hash.slice(1)
+    if (show) { $("home").hidden = !!at; $("work").hidden = !at }
+    if (show && at == "settings") scrollTo(0, 0)
+    else if (at) ($(at) || $("work")).scrollIntoView()
+    else if (show) scrollTo(0, 0)
+  }
+  addEventListener("hashchange", view)
   $("main").hidden = false
+  view()
   press($("shop"), async () => {
     if (S.need_khqr && !$("account").value.trim() && !$("payout")?.value.trim()) throw new Error("Choose the picture of your KHQR first, buyers pay to it.")
     const body = { payout, ...pictures, no_cash: !$("cash").checked }
     for (const id of texts) body[id] = $(id).value
     for (const id of prices) body[id] = cents(id)
+    const before = $("save").textContent
     await paint(await api("PUT", "/me", body))
     done("Saved")
+    if (show && before != $("save").textContent) location.hash = ""
   })
   if (S.khqr) $("khqr").addEventListener("change", async () => {
     const file = $("khqr").files[0]
@@ -247,6 +319,8 @@ async function seller() {
 async function admin() {
   let page = 1, open
   $("fee").textContent = percent(S.fee)
+  const asked = new URLSearchParams(location.search)
+  $("q").value = asked.get("q") || ""; $("status").value = asked.get("status") || ""
   const load = async () => {
     const { shops, income } = await api("GET", "/admin?" + new URLSearchParams({ status: $("status").value, q: $("q").value.trim(), page }))
     $("income").textContent = money(income)
@@ -256,8 +330,9 @@ async function admin() {
       const tr = make("tr"), name = make("td"), state = make("td"), act = make("td")
       const look = make("button", s.name, "link"); look.type = "button"
       press(look, () => show(s))
+      const papers = S.checks && make("a", t("ID documents")); if (papers) papers.href = S.checks + "?q=" + encodeURIComponent(s.id)
       const shown = make("td"), on = make("input", null, "switch")
-      if (s.status != "waiting") {
+      if (s.status == "open" || s.status == "blocked") {
         Object.assign(on, { type: "checkbox", checked: s.status == "open", ariaLabel: t("Shown to buyers") + ": " + s.name })
         // Off: the page, the products and the auctions of the shop are gone for buyers.
         on.onchange = async () => {
@@ -272,6 +347,7 @@ async function admin() {
       const lost = make("td", s.orders ? t("{n} of {all}", { n: `${s.cancelled} (${Math.round(s.cancelled * 100 / s.orders)}\u00a0%)`, all: s.orders }) : "", "num")
       if (s.got) lost.append(make("small", t("Buyers got it anyway: {n}", { n: s.got }), "neg"))
       if (s.status == "waiting") { const yes = make("button", t("Open the shop"), "go"); yes.type = "button"; press(yes, async () => { await api("PUT", "/admin/" + encodeURIComponent(s.id), { status: "open", fee: s.fee }); await load() }); act.append(yes) }
+      if (papers) act.append(papers)
       tr.append(name, make("td", s.phone), state, shown, make("td", percent(s.fee < 0 ? S.fee : s.fee), "num"), make("td", money(s.balance), "num " + (s.balance < 0 ? "neg" : "")), lost, act)
       return tr
     }))
@@ -279,8 +355,8 @@ async function admin() {
   const show = async (s) => {
     open = s
     $("o_name").textContent = s.name
-    $("facts").replaceChildren(...[["Phone", s.phone], ["Address", [s.address, s.province].filter(Boolean).join(", ")], ["Account for KHQR", s.account], ["Name of the account", s.pay_name], ["ABA account", s.payout], ["About the shop", s.about], ["Balance", money(s.balance)]].filter(([, v]) => v).flatMap(([k, v]) => [make("dt", t(k)), make("dd", v)]))
-    $("o_status").value = s.status; $("o_reason").value = s.reason; $("o_fee").value = s.fee < 0 ? "" : s.fee / 100
+    $("facts").replaceChildren(...[["Phone", s.phone], ["Address", [s.address, s.province].filter(Boolean).join(", ")], ["Account for KHQR", s.account], ["Name of the account", s.pay_name], ["ABA account", s.payout], ["ID", s.id], ["About the shop", s.about], ["Balance", money(s.balance)]].filter(([, v]) => v).flatMap(([k, v]) => [make("dt", t(k)), make("dd", v)]))
+    $("o_status").value = s.status == "draft" ? "waiting" : s.status; $("o_reason").value = s.reason; $("o_fee").value = s.fee < 0 ? "" : s.fee / 100
     if (!$("one").open) $("one").showModal()
     $("money").replaceChildren(...lines(await api("GET", `/admin/${encodeURIComponent(s.id)}/money`)))
   }
