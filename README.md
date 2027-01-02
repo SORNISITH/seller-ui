@@ -26,9 +26,10 @@ sellerapi.Config{UI: sellerui.New(sellerui.Config{Prefix: "/sell", Title: "Sok M
 | `Header` | `template.HTML` | none; `storefrontui.Header(config)`: your own bar with logo and links |
 | `Files` | `string` | none; `"/api/files"`: logo and cover of the shop |
 | `Me` `Addresses` | `string` | none; `"/api/users/me"`, `"/api/addresses"`: a new shop starts with name, phone and address of the user |
-| `KHQR` | `string` | none; `"/api/shop/khqr"`: your route with `khqrapi.Read`, `POST` a picture gives `{"account", "name"}` |
+| `KHQR` | `string` | none; `"/api/shop/khqr"`: your route with `khqrapi.Read`, `POST` a picture gives `{"account", "name"}`, `GET /api/shop/khqr/ID.png` the picture of a saved one with `khqrapi.Picture` |
 | `NeedKHQR` | `bool` | `false`; `true`: a shop is not saved without KHQR or ABA account, refuse it on your server too |
 | `ShopURL` | `string` | none; `"/s/"`: link to the public page of the shop |
+| `ShopQR` | `string` | none; `"/qr.svg"` of `storefront-ui`: button "QR code" next to the shop link, saved as PNG |
 | `VerifyURL` | `string` | none; `"/profile#check"`: link "Verify my ID" |
 | `IDCheck` | `string` | none; `"/api/members/check"` of `member-api`: the first step: the owner sends an ID document here, then the form of the shop opens |
 | `ReadID` | `string` | none; `"/api/shop/id"`, your route with `idcard-api`: name and birthday of the card are filled in |
@@ -64,7 +65,7 @@ sellerui.Config{
 
 ## Many shops
 
-`sellerapi.Config{Shops: 5, Drafts: true}`: the page shows all shops of the person and "Add a shop". `/sell?shop=ID` opens one, `?shop=ID` is added to requests of `Products` too: read it with `sellers.Current(c)`.
+`sellerapi.Config{Shops: 5, Drafts: true}`: the page shows all shops of the person and "Add a shop". `/sell?shop=ID` opens one, `/sell?add=1` the box "Add a shop", `?shop=ID` is added to requests of `Products` too: read it with `sellers.Current(c)`.
 
 ## Tabs
 

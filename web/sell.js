@@ -44,7 +44,7 @@ const lines = (list) => list.map((e) => {
   tr.append(make("td", new Date(e.created_at).toLocaleDateString(S.lang, { dateStyle: "medium" })), what, make("td", money(e.cents), "num " + (e.cents < 0 ? "neg" : "pos")))
   return tr
 })
-const states = { draft: ["Not public yet", "warn"], waiting: ["Waiting", "warn"], open: ["Open", "ok"], blocked: ["Blocked", "bad"] }
+const states = { draft: ["Not public yet", "warn"], waiting: ["Waiting", "warn"], open: ["Online", "ok"], blocked: ["Blocked", "bad"] }
 
 // small: a JPEG of a picture, a photo of a phone is too big to send.
 const small = async (file) => {
@@ -79,9 +79,10 @@ function papersForm(check, sent) {
     } catch { if (mine == turn) $("found").textContent = t("We cannot read this picture. You can still send it: write your name below.") }
   }
   const draw = () => $("shots").replaceChildren(...(shots[form.kind.value] || ["Document"]).map((text, i, all) => {
-    const label = make("label"), input = make("input")
+    const label = make("label", null, "drop"), room = make("span", null, "room"), input = make("input")
     Object.assign(input, { type: "file", name: "file", required: true, accept: "image/jpeg,image/png,image/webp" })
-    label.append(make("span", t(text)), input)
+    room.append(make("small", t("Drop a picture here, or press to choose")))
+    label.append(make("span", t(text)), room, input)
     // The last picture is the face, there is nothing to read.
     if (S.read_id && i < all.length - 1) input.onchange = () => { if (!i) person = null; scan(input.files[0]) }
     return label
@@ -163,12 +164,21 @@ function front(changed) {
       const b = make("button", t(names[key])); b.type = "button"
       b.ariaCurrent = key == tab ? "true" : "false"
       if (counts[key]) b.append(" ", make("i", counts[key], ["orders", "sold-out", "refused"].includes(key) ? "hot" : ""))
+      for (const kind of ["pointerenter", "pointerdown", "focus"]) b.addEventListener(kind, () => ahead(key), { passive: true })
       press(b, async () => { tab = key; const url = new URL(location); key == "all" ? url.searchParams.delete("tab") : url.searchParams.set("tab", key); history.replaceState(null, "", url); await open() })
       return b
     }))
   }
+  // early: the products of a tab are loaded when somebody points at it, kept for 10 seconds.
+  const early = new Map(), list = (tab, cursor) => api("GET", "?" + new URLSearchParams({ tab, cursor }), undefined, S.products)
+  const ahead = (key) => {
+    if (!shop || key == tab || early.get(key)?.until > Date.now()) return
+    const page = list(key, ""); page.catch(() => early.delete(key))
+    early.set(key, { page, until: Date.now() + 10000 })
+  }
   const load = async () => {
-    const now = ++turn, page = shop ? await api("GET", "?" + new URLSearchParams({ tab, cursor }), undefined, S.products) : { items: [], next: "" }
+    const now = ++turn, page = shop ? await (early.get(tab)?.until > Date.now() && !cursor ? early.get(tab).page : list(tab, cursor)) : { items: [], next: "" }
+    early.clear()
     if (now != turn) return
     $("goods").append(...page.items.map(tile))
     cursor = page.next; $("next").hidden = !cursor
@@ -200,6 +210,23 @@ function front(changed) {
     for (const key of ["cover", "image"]) if ($("pen_" + key)) $("pen_" + key).hidden = !shop
   }
   let mine = null
+  const link = () => new URL(S.shop + encodeURIComponent(shop.slug), location.href).href
+  press($("l_copy"), async () => {
+    try { await navigator.clipboard.writeText(link()) } catch { // no clipboard without https, or not allowed
+      const field = make("input"); field.value = link(); document.body.append(field); field.select()
+      const copied = document.execCommand("copy"); field.remove()
+      if (!copied) { prompt(t("Copy link"), link()); return }
+    }
+    done("Link copied")
+  })
+  // The QR code as a PNG, for a print or a message.
+  press($("l_save"), async () => {
+    const paper = make("canvas"), a = make("a")
+    await $("l_qr").decode()
+    paper.width = 1200; paper.height = 1520
+    paper.getContext("2d").drawImage($("l_qr"), 0, 0, 1200, 1520)
+    a.href = paper.toDataURL("image/png"); a.download = shop.slug + ".png"; a.click()
+  })
   press($("new"), add)
   press($("next"), load)
   return async (now, me, missing, reason) => {
@@ -208,7 +235,11 @@ function front(changed) {
     $("f_name").textContent = rename(shop, me)
     faces()
     $("f_state").textContent = t(states[state][0]); $("f_state").className = "badge " + states[state][1]
-    $("f_place").textContent = shop?.province ? t(shop.province) : ""
+    $("f_place").textContent = [shop?.address, shop?.province && t(shop.province)].filter(Boolean).join(", ")
+    $("f_map").hidden = !shop?.map_url
+    if (shop?.map_url) $("f_map").href = shop.map_url
+    for (const id of ["l_copy", "l_code"]) if ($(id)) $(id).hidden = state != "open"
+    if (S.qr && state == "open") $("l_qr").src = link() + S.qr
     $("f_about").textContent = shop?.about || ""; $("f_about").hidden = !shop?.about
     // title, text, button, where it goes
     const [title, text, button, to] = state == "blocked" ? ["Your shop is blocked.", shop.reason || "Buyers cannot see your products.", "", ""]
@@ -252,10 +283,10 @@ async function shopList() {
 
 async function seller() {
   await shopList()
-  const texts = ["name", "phone", "about", "province", "address", "account", "pay_name", "payout"].filter($), prices = ["near_cents", "far_cents", "free_cents"]
+  const texts = ["name", "phone", "about", "province", "address", "map_link", "account", "pay_name", "payout"].filter($), prices = ["near_cents", "far_cents", "free_cents"]
   const show = S.products ? front((id, url) => { pictures[id] = url; shot(id) }) : null
   let me = null, missing = [], payout = "", pictures = { image: "", cover: "" }
-  const shot = (id) => { if (S.files) $(id + "_shot").style.backgroundImage = look(pictures[id], 800) }
+  const shot = (id) => { if (S.files) { $(id + "_shot").style.backgroundImage = look(pictures[id], 800); $(id + "_shot").classList.toggle("full", !!pictures[id]) } }
   const pays = () => { if (S.khqr) $("pays").textContent = $("account").value ? "✓ " + t("Buyers pay to {name}", { name: $("pay_name").value || $("account").value }) : "" }
   const choose = (value) => {
     if (value && $("province").options && ![...$("province").options].some((o) => o.value == value)) $("province").add(new Option(value, value))
@@ -313,7 +344,7 @@ async function seller() {
     $("limit").textContent = S.credit ? t("Your products are hidden when the balance is at {limit}. Add money and they come back.", { limit: money(-S.credit) }) : t("Your products are hidden while the balance is empty. Add money and they come back.")
     $("badge").hidden = !shop
     $("cash").checked = !shop?.no_cash
-    await show?.(shop, me, missing, check?.reason)
+    await Promise.all([show?.(shop, me, missing, check?.reason), khqr(shop)])
     if (S.shop && shop) { $("page").href = S.shop + encodeURIComponent(shop.slug); $("page").hidden = shop.status != "open" }
     if (fresh) { if (shop && ![t("My shop"), "My shop"].includes(shop.name)) $("name").value = shop.name; return start(person, shop) }
     for (const id of texts) $(id).value = shop[id]
@@ -336,6 +367,39 @@ async function seller() {
     $("shop").parentNode.hidden = !ok
   }
   if (S.id_check) check = await api("GET", "", undefined, S.id_check)
+  // The KHQR of the shop below its profile, with the saved ones.
+  const khqr = async (shop) => {
+    if (!$("k_now")) return
+    const list = shop ? await api("GET", "/me/accounts") : [], now = list.find((a) => a.now)
+    const picture = (a) => S.khqr + "/" + encodeURIComponent(a.id) + ".png", name = (a) => a.pay_name || part(a.account, "59") || "KHQR"
+    $("k_now").hidden = !shop
+    $("k_change").textContent = t(now ? "Change" : "Add a KHQR")
+    $("k_pic").hidden = !now
+    if (now) { $("k_pic").onerror = () => { $("k_pic").hidden = true }; $("k_pic").src = picture(now) }
+    $("k_name").textContent = now ? name(now) : ""
+    $("k_account").textContent = now ? short(now.account) : t("Buyers cannot pay online yet.")
+    $("k_list").replaceChildren(...list.map((a) => {
+      const li = make("li", null, a.now ? "on" : ""), img = make("img"), text = make("span"), use = make("button", t(a.now ? "In use" : "Use this")), drop = make("button", "×")
+      Object.assign(img, { src: picture(a), alt: "", width: 64, height: 64, loading: "lazy" }); img.onerror = () => { img.style.visibility = "hidden" }
+      text.append(make("b", name(a)), make("small", short(a.account), "muted"))
+      use.type = drop.type = "button"; use.disabled = a.now
+      press(use, () => change({ id: a.id }))
+      drop.ariaLabel = drop.title = t("Delete")
+      press(drop, async () => { if (!confirm(t("Delete this KHQR?"))) return; await api("DELETE", "/me/accounts/" + encodeURIComponent(a.id)); await khqr(shop) })
+      li.append(img, text, use); if (!a.used) li.append(drop)
+      return li
+    }))
+  }
+  // part: one field of the text of a KHQR; short: an account as people know it.
+  const part = (text, tag) => { for (let i = 0; i < text.length;) { const n = Number(text.slice(i + 2, i + 4)); if (text.slice(i, i + 2) == tag) return text.slice(i + 4, i + 4 + n); i += 4 + n } return "" }
+  const short = (account) => account.startsWith("000201") ? part(part(account, "29") || part(account, "30"), "00") || t("KHQR of your bank") : account
+  const change = async (to) => { const shop = await api("PUT", "/me/account", to); $("k_box").close(); await paint(shop); done("Saved") }
+  // readKHQR: the account in the picture of a KHQR.
+  const readKHQR = async (file) => {
+    const r = await fetch(S.khqr, { method: "POST", headers: { Accept: "application/json", "Content-Type": "image/jpeg" }, body: await small(file) }), out = await r.json().catch(() => ({}))
+    if (!r.ok) throw new Error(out.error || "Something went wrong, try again.")
+    return out
+  }
   const mine = () => api("GET", "/me").catch((e) => { if (e.status == 404) return null; throw e })
   me = S.me ? await api("GET", "", undefined, S.me).catch(() => null) : null
   gate()
@@ -361,6 +425,7 @@ async function seller() {
   addEventListener("hashchange", view)
   $("main").hidden = false
   view()
+  if (new URLSearchParams(location.search).has("add") && !$("shops").hidden && !$("more_shops").hidden) $("add_box").showPopover()
   press($("shop"), async () => {
     if (S.need_khqr && !$("account").value.trim() && !$("payout")?.value.trim()) throw new Error("Choose the picture of your KHQR first, buyers pay to it.")
     const body = { payout, ...pictures, no_cash: !$("cash").checked }
@@ -376,13 +441,26 @@ async function seller() {
     if (!file) return
     $("khqr").value = ""; $("save").disabled = true; say("")
     try {
-      const r = await fetch(S.khqr, { method: "POST", headers: { Accept: "application/json", "Content-Type": "image/jpeg" }, body: await small(file) }), out = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(out.error || "Something went wrong, try again.")
+      const out = await readKHQR(file)
       $("account").value = out.account; $("pay_name").value = out.name
       pays(); done("Is this your name? Then press Save.")
     } catch (error) { say(error.message) }
     $("save").disabled = false
   })
+  if ($("k_now")) {
+    press($("k_change"), () => { say(""); $("k_box").showModal() })
+    press($("k_close"), () => $("k_box").close())
+    $("k_new").addEventListener("change", async () => {
+      const file = $("k_new").files[0]
+      if (!file) return
+      $("k_new").value = ""; $("k_new").disabled = true; say("")
+      try {
+        const out = await readKHQR(file)
+        if (confirm(t("Is this your name? {name}", { name: out.name }))) await change({ account: out.account, pay_name: out.name })
+      } catch (error) { say(error.message) }
+      $("k_new").disabled = false
+    })
+  }
   if (S.khqr) for (const id of ["account", "pay_name"]) $(id).addEventListener("input", pays)
   if (S.files) for (const id in pictures) $(id).addEventListener("change", async () => {
     const file = $(id).files[0], body = new FormData()
@@ -469,6 +547,12 @@ async function admin() {
 }
 
 (S.admin ? admin : seller)().catch((error) => say(error.message))
+
+// The chosen picture shows at once in its field.
+document.addEventListener("change", e => {
+  const room = e.target.files && e.target.closest(".drop")?.querySelector(".room"), file = e.target.files?.[0]
+  if (room) { room.style.backgroundImage = file ? `url("${URL.createObjectURL(file)}")` : ""; room.classList.toggle("full", !!file) }
+}, true)
 
 // Every upload field takes files that are dropped on it; a file next to it does not open and close the page.
 const fits = (field, file) => !field.accept || field.accept.split(",").some(a => a.trim().startsWith(".") ? file.name.toLowerCase().endsWith(a.trim()) : new RegExp("^" + a.trim().replace("*", ".*") + "$").test(file.type))
