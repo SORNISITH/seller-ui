@@ -81,3 +81,4 @@ dialog{border:0;border-left:1px solid var(--line);color:inherit;background:var(-
 .acts{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:.5rem}.acts [data-i]{grid-column:span 2;padding:.5rem}.acts :is([data-i=plus],[data-i=set]){grid-column:span 3;display:flex;align-items:center;justify-content:center;gap:.5rem;padding:.7rem .4rem;font-size:.95rem}.acts :is([data-i=plus],[data-i=set])::before{margin:0}
 .khqr{flex-wrap:nowrap;gap:.8rem;padding:.8rem;margin-top:0}.khqr>div:not(.tip){flex:1 1 0}.khqr img{width:4.5rem;height:4.5rem}.khqr>button{flex:none}
 .tabs button{padding:.75rem .9rem}}
+.good>.in:not(:has(.pic)){padding-top:.9rem}
