@@ -57,6 +57,7 @@ dialog{border:0;border-left:1px solid var(--line);color:inherit;background:var(-
 
 /* KHQR of the shop */
 .khqr{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.3rem;padding:1.1rem 1.3rem;margin-top:var(--gap)}.khqr[hidden]{display:none}.khqr>div:not(.tip){flex:1 1 10rem;min-width:0}.khqr h2{margin:0 0 .3rem;font-size:1rem}.khqr p{margin:0;overflow-wrap:anywhere}.khqr img,.khqrs img{background:#fff;border:1px solid var(--line);image-rendering:pixelated}
+.see{flex:none;padding:0;min-height:0;border:0;background:none;cursor:zoom-in}.see[hidden]{display:none}.see img{display:block}#k_big{width:min(30rem,calc(100vw - 2rem));height:fit-content;max-height:calc(100dvh - 2rem);margin:auto;padding:1.2rem;border:1px solid var(--line);text-align:center;overflow-wrap:anywhere}#k_big img{display:block;width:min(100%,62dvh);margin:0 auto 1rem;background:#fff;image-rendering:pixelated}#k_big b{font-size:1.2rem}#k_big p{margin:.2rem 0 1rem}
 .khqrs{display:grid;gap:.6rem;margin:0;padding:0;list-style:none}.khqrs li{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem;padding:.6rem;border:1px solid var(--line)}.khqrs .on{border-color:var(--primary)}.khqrs span{flex:1 1 9rem;display:grid;min-width:0;overflow-wrap:anywhere}
 /* QR code of the shop */
 .qr{text-align:center}.qr img{display:block;width:min(20rem,100%);height:auto;margin:auto;border:1px solid var(--line)}

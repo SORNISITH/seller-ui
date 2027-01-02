@@ -110,6 +110,14 @@ function papersForm(check, sent) {
 // link: the address of a small picture.
 const look = (url, wide) => url ? `url("${S.files && url.startsWith(S.files + "/") ? url + "?w=" + wide : url}")` : ""
 
+// cut: a file field of a picture, people move and zoom it before take(file); null = cancelled.
+const cropper = S.files ? import(S.files + "/crop.js").catch(() => null) : null
+const cut = async (field, ratio, now, take) => {
+  const tool = await cropper
+  if (tool) tool.field(field, { ratio }, now, take)
+  else field.addEventListener("change", () => { const file = field.files[0]; field.value = ""; take(file) })
+}
+
 // front: the shop as buyers see it, with what the owner can do.
 function front(changed) {
   let shop, cursor = ""
@@ -196,10 +204,10 @@ function front(changed) {
     await load()
   }
   // The logo and the cover change on the page.
-  for (const field of document.querySelectorAll("[data-photo]")) field.addEventListener("change", async () => {
-    const file = field.files[0], body = new FormData(), key = field.dataset.photo
+  for (const field of document.querySelectorAll("[data-photo]")) cut(field, field.dataset.photo == "cover" ? 4 : 1, () => shop?.[field.dataset.photo], async (file) => {
+    const body = new FormData(), key = field.dataset.photo
     if (!file) return
-    body.append("file", file); field.value = ""; field.disabled = true; say("")
+    body.append("file", file); field.disabled = true; say("")
     try {
       const { url } = await api("POST", "?public=1", body, S.files), now = await api("PUT", "/me/pictures", { [key]: url })
       shop = now; faces(); changed(key, url); done("Saved")
@@ -377,19 +385,22 @@ async function seller() {
     const picture = (a) => S.khqr + "/" + encodeURIComponent(a.id) + ".png", name = (a) => a.pay_name || part(a.account, "59") || "KHQR"
     $("k_now").hidden = !shop
     $("k_change").textContent = t(now ? "Change" : "Add a KHQR")
-    $("k_pic").hidden = !now
-    if (now) { $("k_pic").onerror = () => { $("k_pic").hidden = true }; $("k_pic").src = picture(now) }
+    $("k_see").hidden = !now
+    const see = (a) => { $("k_big_pic").src = picture(a); $("k_big_name").textContent = name(a); $("k_big_account").textContent = short(a.account); $("k_big").showModal() }
+    $("k_see").onclick = () => see(now)
+    if (now) { $("k_pic").onerror = () => { $("k_see").hidden = true }; $("k_pic").src = picture(now) }
     $("k_name").textContent = now ? name(now) : ""
     $("k_account").textContent = now ? short(now.account) : t("Buyers cannot pay online yet.")
     $("k_list").replaceChildren(...list.map((a) => {
-      const li = make("li", null, a.now ? "on" : ""), img = make("img"), text = make("span"), use = make("button", t(a.now ? "In use" : "Use this")), drop = make("button", "×")
-      Object.assign(img, { src: picture(a), alt: "", width: 64, height: 64, loading: "lazy" }); img.onerror = () => { img.style.visibility = "hidden" }
+      const li = make("li", null, a.now ? "on" : ""), img = make("img"), zoom = make("button", null, "see"), text = make("span"), use = make("button", t(a.now ? "In use" : "Use this")), drop = make("button", "×")
+      Object.assign(img, { src: picture(a), alt: "", width: 64, height: 64, loading: "lazy" }); img.onerror = () => { zoom.style.visibility = "hidden" }
+      zoom.type = "button"; zoom.ariaLabel = zoom.title = t("Show it bigger"); zoom.append(img); zoom.onclick = () => see(a)
       text.append(make("b", name(a)), make("small", short(a.account), "muted"))
       use.type = drop.type = "button"; use.disabled = a.now
       press(use, () => change({ id: a.id }))
       drop.ariaLabel = drop.title = t("Delete")
       press(drop, async () => { if (!confirm(t("Delete this KHQR?"))) return; await api("DELETE", "/me/accounts/" + encodeURIComponent(a.id)); await khqr(shop) })
-      li.append(img, text, use); if (!a.used) li.append(drop)
+      li.append(zoom, text, use); if (!a.used) li.append(drop)
       return li
     }))
   }
@@ -453,6 +464,8 @@ async function seller() {
   if ($("k_now")) {
     press($("k_change"), () => { say(""); $("k_box").showModal() })
     press($("k_close"), () => $("k_box").close())
+    press($("k_big_close"), () => $("k_big").close())
+    $("k_big").onclick = (e) => { if (e.target == $("k_big")) $("k_big").close() }
     $("k_new").addEventListener("change", async () => {
       const file = $("k_new").files[0]
       if (!file) return
@@ -465,11 +478,11 @@ async function seller() {
     })
   }
   if (S.khqr) for (const id of ["account", "pay_name"]) $(id).addEventListener("input", pays)
-  if (S.files) for (const id in pictures) $(id).addEventListener("change", async () => {
-    const file = $(id).files[0], body = new FormData()
-    if (!file) return
+  if (S.files) for (const id in pictures) cut($(id), id == "cover" ? 4 : 1, () => pictures[id], async (file) => {
+    const body = new FormData()
+    if (!file) { shot(id); return }
     body.append("file", file)
-    $(id).value = ""; $("save").disabled = true; say("")
+    $("save").disabled = true; say("")
     try {
       const r = await fetch(S.files + "?public=1", { method: "POST", headers: { Accept: "application/json" }, body }), out = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(out.error || "Something went wrong, try again.")
