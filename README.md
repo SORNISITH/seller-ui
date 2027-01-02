@@ -62,6 +62,10 @@ sellerui.Config{
 | `GET` | `/sell/admin` | page of the owner, needs `sellerapi.Config{Admin}` |
 | `GET` | `/sell/web/sell.js` | script |
 
+## Many shops
+
+`sellerapi.Config{Shops: 5, Drafts: true}`: the page shows all shops of the person and "Add a shop". `/sell?shop=ID` opens one, `?shop=ID` is added to requests of `Products` too: read it with `sellers.Current(c)`.
+
 ## Tabs
 
 `GET {Products}?counts=1` returns `{"all": 12, "orders": 3}`: one tab for each key. Without this answer the page has no tabs.

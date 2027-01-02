@@ -7,8 +7,11 @@ const make = (tag, text, name) => { const e = document.createElement(tag); if (t
 const say = (message) => { (document.querySelector("dialog[open] .error") || $("error")).textContent = message ? t(message) : "" }
 const done = (message) => { $("said").textContent = t(message) }
 
+// which: the shop of this page, for people with many shops; another tab can show another one.
+let which = ""
 async function api(method, path, body, from = S.api) {
   let r
+  if (which && (from == S.api && path.startsWith("/me") || from == S.products)) path += (path.includes("?") ? "&" : "?") + "shop=" + encodeURIComponent(which)
   const form = body instanceof FormData
   try { r = await fetch(from + path, { method, headers: { ...(!form && { "Content-Type": "application/json" }), Accept: "application/json" }, body: form ? body : body && JSON.stringify(body) }) } catch { throw new Error("No connection, try again.") }
   const data = r.status == 204 ? null : await r.json().catch(() => ({}))
@@ -108,7 +111,7 @@ const look = (url, wide) => url ? `url("${S.files && url.startsWith(S.files + "/
 function front(changed) {
   let shop, cursor = ""
   const rename = (s, me) => s ? s.name : me?.display_name || t("My shop")
-  const add = async () => { await api("POST", "/me/start", { name: rename(shop, mine) }); location.href = S.product + "new" }
+  const add = async () => { await keepShop(); await api("POST", "/me/start", { name: rename(shop, mine) }); location.href = S.product + "new" }
   // tile: a product, or an order or auction with its own url, note, badge and kind.
   const tile = (p) => {
     const box = make("div", null, "good"), a = make("a", null, "in"), pic = make("span", null, "pic"), badges = []
@@ -223,7 +226,32 @@ function front(changed) {
   }
 }
 
+// keepShop: the other pages of the seller work on the shop of this page.
+const keepShop = async () => { if (which) await api("PUT", "/me/shop", { id: which }) }
+
+// shopList: the own shops with a link to each, and one more.
+async function shopList() {
+  const { shops, now, most } = await api("GET", "/me/shops").catch((e) => { if (e.status == 404) return { shops: [], most: 1 }; throw e })
+  const asked = new URLSearchParams(location.search).get("shop"), mine = shops.find((s) => s.id == asked) || shops.find((s) => s.id == now)
+  if (most < 2 || !mine) return
+  which = mine.id
+  await keepShop()
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) keepShop().catch(() => {}) })
+  $("shops").hidden = false
+  $("shops").prepend(...shops.map((s) => {
+    const a = make("a"), face = make("i", s.image ? "" : [...s.name][0].toUpperCase())
+    a.href = "?shop=" + encodeURIComponent(s.id)
+    if (s == mine) a.ariaCurrent = "page"
+    face.style.backgroundImage = look(s.image, 200)
+    a.append(face, make("span", s.name), make("small", t(states[s.status][0]), states[s.status][1]))
+    return a
+  }))
+  $("more_shops").hidden = shops.length >= most || shops.some((s) => s.status == "blocked")
+  press($("add_shop"), async () => { location.href = "?shop=" + encodeURIComponent((await api("POST", "/me/shops", { name: $("shop_name").value.trim() })).id) })
+}
+
 async function seller() {
+  await shopList()
   const texts = ["name", "phone", "about", "province", "address", "account", "pay_name", "payout"].filter($), prices = ["near_cents", "far_cents", "free_cents"]
   const show = S.products ? front((id, url) => { pictures[id] = url; shot(id) }) : null
   let me = null, missing = [], payout = "", pictures = { image: "", cover: "" }
@@ -233,12 +261,14 @@ async function seller() {
     if (value && $("province").options && ![...$("province").options].some((o) => o.value == value)) $("province").add(new Option(value, value))
     $("province").value = value
   }
-  // start: a new shop begins with what we know about the person.
-  const start = async (person = "") => {
+  // start: a new shop begins with what we know about the person, and with the KHQR of the first shop.
+  const start = async (person = "", shop = null) => {
     const [home] = await (S.addresses ? api("GET", "", undefined, S.addresses).catch(() => []) : [])
     const name = person || (me ? [me.first_name, me.last_name].filter(Boolean).join(" ") : "")
     $("phone").value = me?.phone || home?.phone || ""
     if (/^[ -~]{1,25}$/.test(name)) $("pay_name").value = name.toUpperCase()
+    if (shop?.account) { $("account").value = shop.account; $("pay_name").value = shop.pay_name; pays() }
+    if (shop?.payout && $("payout")) $("payout").value = shop.payout
     if (!home) return
     choose(home.province)
     $("address").value = [home.line, home.village, home.commune, home.district].filter(Boolean).join(", ")
@@ -278,13 +308,14 @@ async function seller() {
     for (const e of document.querySelectorAll("[data-own]")) e.hidden = !shop
     $("title").textContent = fresh ? t("Set up your shop") : shop.name
     $("save").textContent = t(!fresh ? "Save" : show ? "Apply to open my shop" : "Open my shop")
+    $("fee_short").textContent = t("Our fee: {fee}", { fee: percent(shop ? shop.fee : S.fee) })
     $("cost").textContent = t("We take {fee} of the price of the goods from your balance when a buyer orders with cash or pays. A cancelled order gives it back.", { fee: percent(shop ? shop.fee : S.fee) })
     $("limit").textContent = S.credit ? t("Your products are hidden when the balance is at {limit}. Add money and they come back.", { limit: money(-S.credit) }) : t("Your products are hidden while the balance is empty. Add money and they come back.")
     $("badge").hidden = !shop
     $("cash").checked = !shop?.no_cash
     await show?.(shop, me, missing, check?.reason)
     if (S.shop && shop) { $("page").href = S.shop + encodeURIComponent(shop.slug); $("page").hidden = shop.status != "open" }
-    if (fresh) { if (shop && ![t("My shop"), "My shop"].includes(shop.name)) $("name").value = shop.name; return start(person) }
+    if (fresh) { if (shop && ![t("My shop"), "My shop"].includes(shop.name)) $("name").value = shop.name; return start(person, shop) }
     for (const id of texts) $(id).value = shop[id]
     choose(shop.province); pays()
     for (const id of prices) $(id).value = shop[id] / whole

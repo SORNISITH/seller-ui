@@ -97,5 +97,10 @@
   "Running": "កំពុងដំណើរការ",
   "Your answer": "រង់ចាំចម្លើយរបស់អ្នក",
   "Waiting for the buyer": "រង់ចាំអ្នកទិញ",
-  "Ended": "បានបញ្ចប់"
+  "Ended": "បានបញ្ចប់",
+  "Help": "ជំនួយ",
+  "Our fee: {fee}": "កម្រៃសេវារបស់យើង៖ {fee}",
+  "My shops": "ហាងរបស់ខ្ញុំ",
+  "Add a shop": "បន្ថែមហាង",
+  "It starts with the KHQR of your first shop. You can change it.": "ហាងនេះចាប់ផ្តើមដោយប្រើ KHQR នៃហាងដំបូងរបស់អ្នក។ អ្នកអាចប្តូរបាន។"
 }

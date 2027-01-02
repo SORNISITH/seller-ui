@@ -173,5 +173,10 @@
   "Running": "进行中",
   "Your answer": "等您答复",
   "Waiting for the buyer": "等待买家",
-  "Ended": "已结束"
+  "Ended": "已结束",
+  "Help": "帮助",
+  "Our fee: {fee}": "我们的费用：{fee}",
+  "My shops": "我的店铺",
+  "Add a shop": "添加店铺",
+  "It starts with the KHQR of your first shop. You can change it.": "新店铺先使用您第一家店铺的 KHQR，您可以更改。"
 }

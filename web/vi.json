@@ -173,5 +173,10 @@
   "Running": "Đang diễn ra",
   "Your answer": "Chờ bạn trả lời",
   "Waiting for the buyer": "Chờ người mua",
-  "Ended": "Đã kết thúc"
+  "Ended": "Đã kết thúc",
+  "Help": "Trợ giúp",
+  "Our fee: {fee}": "Phí của chúng tôi: {fee}",
+  "My shops": "Các cửa hàng của tôi",
+  "Add a shop": "Thêm cửa hàng",
+  "It starts with the KHQR of your first shop. You can change it.": "Cửa hàng này dùng KHQR của cửa hàng đầu tiên. Bạn có thể đổi."
 }
